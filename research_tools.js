@@ -2368,7 +2368,9 @@
     root.RT = {
         state: state, layer: layer, ensureSun: ensureSun, ensureLaunches: ensureLaunches, ensureFlags: ensureFlags,
         runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, ensureNear: ensureNear, runNear: runNear, ensureQuakes: ensureQuakes, runQuakes: runQuakes, ensureDups: ensureDups, runDups: runDups, ensureAurora: ensureAurora, runAurora: runAurora, ensureFlares: ensureFlares, runFlares: runFlares, playWave: playWave, featOf: featOf, textOf: textOf, bitCount: bitCount, auroraOf: auroraOf, runFeatures: runFeatures, runWaves: runWaves, showWave: showWave, clearWave: clearWave, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
-        eventsForTimeline: eventsForTimeline, fmt: fmt
+        eventsForTimeline: eventsForTimeline, fmt: fmt,
+        // pro další moduly (usgov_layer.js): stejné okno se zprávou, karty, grafy a počítadlo testů
+        openModal: openModal, card: card, barOptions: barOptions, countTestNote: countTestNote, dayOf: dayOf, COLORS: COLORS, NEUTRAL: NEUTRAL
     };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

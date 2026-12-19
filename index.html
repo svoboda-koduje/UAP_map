@@ -24,7 +24,7 @@
            Při aktualizaci knihovny je nutné přepočítat hash:
            curl -sL URL | openssl dgst -sha384 -binary | openssl base64 -A
          ===================================================================== -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com; font-src 'self' data: https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.tile.opentopomap.org https://tile.waymarkedtrails.org; connect-src 'self' https://uap-map-proxy.jarsvoboda-js.workers.dev https://nominatim.openstreetmap.org https://translate.googleapis.com https://unpkg.com; worker-src 'self' blob:; frame-src 'self' about:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com; font-src 'self' data: https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://ufo-analytics-frontend.onrender.com https://unpkg.com https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.tile.opentopomap.org https://tile.waymarkedtrails.org; connect-src 'self' https://uap-map-proxy.jarsvoboda-js.workers.dev https://nominatim.openstreetmap.org https://translate.googleapis.com https://unpkg.com; worker-src 'self' blob:; frame-src 'self' about:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
     <meta name="referrer" content="strict-origin-when-cross-origin">
 
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
@@ -1469,6 +1469,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
             <li><button class="nav-btn" onclick="togglePanel('panel-spatial')" data-translate-key="menuSpatial">🗺️ Filtrovat zobrazení v pohoří</button></li>
             <li><button class="nav-btn" onclick="togglePanel('panel-kp')" data-translate-key="menuKp">🧲 Geomagnetická aktivita (Kp index)</button></li>
             <li><button class="nav-btn" onclick="togglePanel('panel-research')" data-translate-key="menuResearchTools">🔬 Badatelské nástroje</button></li>
+            <li><button class="nav-btn" onclick="togglePanel('panel-usgov')" data-translate-key="menuUsgov">🏛️ Vládní archiv USA (war.gov)</button></li>
 
             <li><button class="nav-btn" onclick="togglePanel('news-panel')" data-translate-key="menuNews">📡 Live News</button></li>
             <li><button class="nav-btn" onclick="togglePanel('archive-panel')" data-translate-key="menuResearch">🛠️ Badatelna</button></li>
@@ -2050,6 +2051,7 @@ function updateMapWithLoader(customAction = null, customText = null) {
                     <strong>Podle svědků a dokladů:</strong> Letecká pozorování, Vojenské / Radar, Důvěryhodný svědek, Radar, foto, video, Hromadná pozorování, Dlouhé trvání, Ve více archivech (případ zapsaný aspoň ve třech archivech), Nejlépe popsané (nevysvětlené případy s úplnými údaji).<br>
                     <strong>Souvislosti a kontrolní výběry:</strong> Jaderná stopa, Roj / Flap (dny s více než 30 hlášeními), Vlny hlášení (otevře nástroj z Badatelských nástrojů), Polární záře, Starty raket a Starlink, Vysvětlené případy. Poslední tři slouží ke srovnání: ukazují hlášení, pro která se nabízí běžné vysvětlení.<br>
                     <strong>Přehledy:</strong> Tvarová evoluce ukáže, jak se podíly tvarů měnily v čase. Sken oblasti rozebere hlášení ve výřezu mapy, který je právě vidět.<br>
+                    <strong>Vládní archiv USA (war.gov/UFO):</strong> Vládní spisy na mapě (vrstva a přehled archivu), Civilní hlášení u vládních případů (civilní hlášení do 100 km a ± 3 dnů od spisu o pozorování), Test souběhu a Vládní spisy pro toto období (podle filtru roků na mapě). Podrobnosti v Nápovědě k panelu Vládní archiv USA.<br>
                     <strong>Sestavit velkou zprávu (PDF):</strong> Spočítá všechny mise najednou a sestaví souhrnnou zprávu k tisku nebo uložení do PDF.<br>
                     <em>Mise hledají slova v popisech (většinou anglických) a údaje ze záznamů. Nejde o posouzení jednotlivých případů. Pro výběr, který platí spolu s ostatními filtry a dá se exportovat, použijte Badatelské nástroje.</em></p>
 
@@ -2111,6 +2113,15 @@ function updateMapWithLoader(customAction = null, customText = null) {
                     <strong>Polární záře:</strong> Nástroj zjistí, při kterých hlášeních byla tma a místo leželo v dosahu polární záře podle indexu Kp. Tato hlášení lze skrýt a rozbor v panelu Geomagnetická aktivita spustit znovu. Tak se pozná, jakou část souvislosti s Kp může vysvětlit sama polární záře.<br>
                     <strong>Sluneční erupce:</strong> Nástroj sečte hlášení po dnech kolem silných slunečních erupcí (od třídy M5, X1 nebo X5) a porovná je s běžnými dny. Okno tři dny před erupcí slouží jako kontrola.<br>
                     Souvislost v čase ani místě sama o sobě nic nedokazuje. Při mnoha testech vyjde některý „významně“ jen náhodou.</p>
+
+                    <h4>7d. Panel: 🏛️ Vládní archiv USA (war.gov)</h4>
+                    <p>Propojení s analytickou aplikací <a href="https://ufo-analytics-frontend.onrender.com/" target="_blank" rel="noopener noreferrer">UAP/UFO Analytics</a>, která rozebírá spisy zveřejněné vládou USA na war.gov/UFO (české překlady, rozbory stran, videa). Vládní spisy jsou samostatná vrstva: body civilních hlášení ani jejich statistiky nemění.<br>
+                    <strong>Vrstva na mapě:</strong> Zlatá hvězda je spis s místem ze spisu (obec), přerušovaný kroužek je jen orientační poloha (stát USA, země, moře). Spisy bez určitelného místa (oceán, velitelství, oběžná dráha) na mapě nejsou, ale jsou v seznamu spisů. Ve výchozím stavu se kreslí jen spisy o pozorování, lze přidat i administrativní a výzkumné spisy a filtrovat podle agentury a typu záznamu. Bublina spisu ukáže české shrnutí a odkazy na úplný český rozbor a na originál na war.gov.<br>
+                    <strong>Civilní hlášení kolem:</strong> U spisu s datem pozorování na dny zobrazí tlačítko v bublině civilní hlášení v okruhu (50 až 300 km) a ve dnech kolem data (± 1, 3 nebo 7). Tlačítko „Zpět na celou mapu“ vrátí předchozí filtry. Bublina civilního hlášení naopak upozorní na vládní spis do 100 km a ± 3 dnů.<br>
+                    <strong>Test souběhu:</strong> Porovná počet civilních hlášení ve dnech kolem vládních případů s hlášeními z téhož místa 15 až 60 dnů před případem a po něm, a to zvlášť podle místa a času a zvlášť jen podle času. Řádky „bez záznamů z Modré knihy“ odstraňují dvojí započtení: část katalogových záznamů v databázi pochází z týchž vládních spisů.<br>
+                    <strong>Seznam spisů a přehled:</strong> Seznam ukáže spisy a datovaná pozorování ze stran spisů pro období nastavené filtrem roků, s odkazy do aplikace a exportem CSV. Přehled shrne agentury, druhy spisů, várky zveřejnění a rozložení v čase proti civilním hlášením.<br>
+                    <strong>Odkaz z jiné aplikace:</strong> Adresa <code>?usgov=DOW-UAP-D102</code> otevře spis na mapě, adresa <code>?lat=41.71&amp;lon=-112.17&amp;date=1952-07-02&amp;windowDays=7&amp;radius=100</code> ukáže civilní hlášení kolem místa a data.<br>
+                    Katalog souřadnice neuvádí. Poloha je přiřazená ručně podle místa uvedeného ve spisu a data se z katalogu aplikace obnovují jednou týdně.</p>
 
                     <h4>8. Panel: 📡 Live News/Aktuální zprávy</h4>
                     <p>Mapa se umí připojit k RSS kanálu Google News.<br>
@@ -2597,6 +2608,7 @@ Používáním webu UAP/UFO MAPA souhlasíte s tím, že budete vázáni těmito
 <strong>By witnesses and evidence:</strong> Aircraft / Pilots, Military / Radar, Credible Witness, Radar, photo, video, Mass Sightings, Long Duration, In several archives (a case recorded in at least three archives), Best described (unexplained cases with complete data).<br>
 <strong>Context and control selections:</strong> Nuclear Trail, Swarm / Flap (days with more than 30 reports), Waves of reports (opens the tool from the Research tools), Aurora, Rocket launches and Starlink, Explained cases. The last three serve for comparison: they show reports for which an ordinary explanation is at hand.<br>
 <strong>Overviews:</strong> Shape Evolution shows how the shares of shapes changed over time. Area Scan analyses the reports in the part of the map that is visible right now.<br>
+<strong>US Government Archive (war.gov/UFO):</strong> Government files on the map (layer and archive overview), Civilian reports at government cases (civilian reports within 100 km and ± 3 days of a sighting file), Coincidence test and Government files for this period (following the map year filter). See the help for the US Government Archive panel.<br>
 <strong>Compile Grand Report (PDF):</strong> Computes all missions at once and compiles a summary report for printing or saving as a PDF.<br>
 <em>Missions look for words in descriptions (mostly English) and for data in the records. They are not an assessment of individual cases. For a selection that combines with the other filters and can be exported, use the Research tools.</em></p>
 
@@ -2659,6 +2671,15 @@ Používáním webu UAP/UFO MAPA souhlasíte s tím, že budete vázáni těmito
                     <strong>Aurora:</strong> The tool finds the reports during which it was dark and the place lay within reach of the aurora according to the Kp index. These reports can be hidden and the analysis in the Geomagnetic activity panel run again. This shows how much of the link with Kp the aurora alone can explain.<br>
                     <strong>Solar flares:</strong> The tool adds up reports by day around strong solar flares (class M5, X1 or X5 and above) and compares them with ordinary days. The window three days before the flare serves as a control.<br>
                     An association in time or place proves nothing by itself. With many tests, some will come out “significant” by chance alone.</p>
+
+                    <h4>7d. Panel: 🏛️ US Government Archive (war.gov)</h4>
+                    <p>A link to the <a href="https://ufo-analytics-frontend.onrender.com/" target="_blank" rel="noopener noreferrer">UAP/UFO Analytics</a> application, which analyses the files released by the US government at war.gov/UFO (Czech translations, page analyses, videos). Government files are a separate layer: they do not change the civilian report points or their statistics.<br>
+                    <strong>Map layer:</strong> A gold star is a file with a place named in it (a town); a dashed circle is only an approximate position (US state, country, sea). Files without a usable place (ocean, command, orbit) are not on the map but are in the list of files. By default only sighting files are drawn; administrative and research files can be added, and files can be filtered by agency and record type. The file bubble shows a Czech summary and links to the full Czech analysis and to the original at war.gov.<br>
+                    <strong>Civilian reports nearby:</strong> For a file with a day-precise sighting date, the button in the bubble shows civilian reports within a radius (50 to 300 km) and on the days around the date (± 1, 3 or 7). “Back to the full map” restores the previous filters. Conversely, the bubble of a civilian report points to a government file within 100 km and ± 3 days.<br>
+                    <strong>Coincidence test:</strong> Compares the number of civilian reports on the days around government cases with reports from the same place 15 to 60 days before and after, separately by place and time and by time only. The rows “without Blue Book records” remove double counting: some catalogue records in the database come from the same government files.<br>
+                    <strong>List of files and overview:</strong> The list shows files and dated sightings from file pages for the period set by the year filter, with links to the application and CSV export. The overview summarises agencies, kinds of files, releases and the distribution in time against civilian reports.<br>
+                    <strong>Link from another application:</strong> <code>?usgov=DOW-UAP-D102</code> opens the file on the map; <code>?lat=41.71&amp;lon=-112.17&amp;date=1952-07-02&amp;windowDays=7&amp;radius=100</code> shows civilian reports around a place and date.<br>
+                    The catalogue gives no coordinates. The position is assigned by hand from the place named in the file, and the data are refreshed from the application catalogue once a week.</p>
 
                     <h4>8. Panel: 📡 Live News</h4>
                     <p>The map can connect to the Google News RSS feed.<br>
@@ -8383,6 +8404,12 @@ async function selectMission(missionType) {
     let title = '', note = '', results = [];
 
     switch (missionType) {
+        case 'usgov_cross': {
+            // civilní hlášení v okruhu a dnech kolem vládních spisů o pozorování (usgov_layer.js)
+            title = 'repTitleUsgCross'; note = 'repNoteUsgCross';
+            results = window.USG ? await USG.selectCross(src) : [];
+            break;
+        }
         case 'water': {
             title = 'repTitleWater'; note = 'repNoteWater';
             const b = bit('transmedium');
@@ -8672,7 +8699,8 @@ async function generateGrandReport() {
         {id: 'nuclear', icon: '☢️', name: t.missNuke},
         {id: 'aurora', icon: '🌌', name: t.missAurora},
         {id: 'launches', icon: '🚀', name: t.missLaunch},
-        {id: 'explained', icon: '✅', name: t.missExplained}
+        {id: 'explained', icon: '✅', name: t.missExplained},
+        {id: 'usgov_cross', icon: '🔗', name: t.missUsgCross || 'Civilní hlášení u vládních případů'}
     ];
     fullHtml += `<p style="font-size:0.9em; color:#555;">${t.grandMissionNote(grandSource.length)}</p>`;
 
@@ -8702,6 +8730,11 @@ async function generateGrandReport() {
                 </div>
             `;
         }
+    }
+
+    // 3b. Vládní archiv USA (war.gov/UFO) - souhrn a souběh s civilními hlášeními (usgov_layer.js)
+    if (window.USG && typeof USG.grandSection === 'function') {
+        try { fullHtml += await USG.grandSection(); } catch (e) { console.warn('Velká zpráva: vládní archiv selhal:', e); }
     }
 
     // 4. Sekce Grafů (Evoluce + Globální kontext)
@@ -9033,6 +9066,27 @@ function renderGlobalTrendChart() {
                     <span class="mission-title" data-translate-key="missExplained">Vysvětlené případy</span>
                     <span class="mission-desc" data-translate-key="missExplainedDesc">Katalog uvádí vysvětlení.</span>
                 </div>
+                <div class="mission-group" data-translate-key="missGroupUsgov">Vládní archiv USA (war.gov/UFO)</div>
+                <div class="mission-card" role="button" tabindex="0" onclick="USG.openFromMissions('overview')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();USG.openFromMissions('overview');}">
+                    <span class="mission-icon">🏛️</span>
+                    <span class="mission-title" data-translate-key="missUsgMap">Vládní spisy na mapě</span>
+                    <span class="mission-desc" data-translate-key="missUsgMapDesc">Vrstva spisů a přehled archivu.</span>
+                </div>
+                <div class="mission-card" role="button" tabindex="0" onclick="runResearchMission('usgov_cross')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();runResearchMission('usgov_cross');}">
+                    <span class="mission-icon">🔗</span>
+                    <span class="mission-title" data-translate-key="missUsgCross">Civilní hlášení u vládních případů</span>
+                    <span class="mission-desc" data-translate-key="missUsgCrossDesc">Do 100 km a ± 3 dny od spisu.</span>
+                </div>
+                <div class="mission-card" role="button" tabindex="0" onclick="USG.openFromMissions('test')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();USG.openFromMissions('test');}">
+                    <span class="mission-icon">📊</span>
+                    <span class="mission-title" data-translate-key="missUsgTest">Test souběhu</span>
+                    <span class="mission-desc" data-translate-key="missUsgTestDesc">Víc hlášení než v okolních dnech?</span>
+                </div>
+                <div class="mission-card" role="button" tabindex="0" onclick="USG.openFromMissions('period')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();USG.openFromMissions('period');}">
+                    <span class="mission-icon">📅</span>
+                    <span class="mission-title" data-translate-key="missUsgPeriod">Vládní spisy pro toto období</span>
+                    <span class="mission-desc" data-translate-key="missUsgPeriodDesc">Podle filtru roků na mapě.</span>
+                </div>
                 <div class="mission-group" data-translate-key="missGroupOverview">Přehledy</div>
                 <div class="mission-card" role="button" tabindex="0" onclick="runResearchMission('evolution')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();runResearchMission('evolution');}">
                     <span class="mission-icon">📈</span>
@@ -9324,7 +9378,9 @@ Odpověz česky, stručně a formou odrážek.`;
 <!-- Analytická vrstva: geomagnetická aktivita (Kp index) - viz kp_layer.js, kp_update.py, kp_data.json -->
 <script src="kp_layer.js?v=4"></script>
 <!-- Badatelské nástroje: zdroj a vysvětlení, Slunce a denní doba, starty raket a Starlink, kulturní události -->
-<script src="research_tools.js?v=9"></script>
+<script src="research_tools.js?v=10"></script>
+<!-- Vládní archiv USA (war.gov/UFO): propojení s aplikací UAP/UFO Analytics - viz usgov_layer.js, usgov_update.py, data/usgov.json -->
+<script src="usgov_layer.js?v=1"></script>
 <!-- Rozšířený badatelský přehrávač (krok rok/měsíc/den, kumulace, časové podmínky vč. Kp, časová osa) -->
 <script src="timeline_pro.js?v=6"></script>
 </body>

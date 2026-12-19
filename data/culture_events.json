@@ -27,6 +27,7 @@
     {"date": "2022-05-17", "cat": "official", "short": {"cs": "slyšení", "en": "hearing"}, "title": {"cs": "První veřejné slyšení Kongresu o UAP po více než 50 letech", "en": "First public congressional hearing on UAP in more than 50 years"}},
     {"date": "2023-02-04", "cat": "event", "short": {"cs": "balón", "en": "balloon"}, "title": {"cs": "Sestřelení čínského balónu, v dalších dnech další sestřelené objekty", "en": "Chinese balloon shot down, further objects shot down in the following days"}},
     {"date": "2023-07-26", "cat": "official", "short": {"cs": "Grusch", "en": "Grusch"}, "title": {"cs": "Slyšení ve Sněmovně reprezentantů (David Grusch)", "en": "House of Representatives hearing (David Grusch)"}},
-    {"date": "2024-11-13", "cat": "official", "short": {"cs": "slyšení II", "en": "hearing II"}, "title": {"cs": "Další slyšení Kongresu o UAP; v listopadu a prosinci vlna hlášení dronů v New Jersey", "en": "Another congressional hearing on UAP; New Jersey drone reports wave in November and December"}}
+    {"date": "2024-11-13", "cat": "official", "short": {"cs": "slyšení II", "en": "hearing II"}, "title": {"cs": "Další slyšení Kongresu o UAP; v listopadu a prosinci vlna hlášení dronů v New Jersey", "en": "Another congressional hearing on UAP; New Jersey drone reports wave in November and December"}},
+    {"date": "2026-05-08", "cat": "official", "short": {"cs": "war.gov/UFO", "en": "war.gov/UFO"}, "title": {"cs": "Vláda USA zveřejňuje první várku spisů o UAP na war.gov/UFO (další várky až do prosince 2026, viz panel Vládní archiv USA)", "en": "The US government publishes the first release of UAP files at war.gov/UFO (further releases until December 2026, see the US Government Archive panel)"}}
   ]
 }

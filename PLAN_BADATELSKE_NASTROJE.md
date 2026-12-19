@@ -6,6 +6,17 @@ Podklad: dokument „Návrh na rozšíření badatelských nástrojů UAP mapy�
 
 ## Stav zavedení
 
+**Propojení s vládním archivem USA je hotové** (19. 12. 2026, podklad „Návrh na propojení obou webových UAP badatelských aplikací“). Mapa čte lehký výtah z katalogu aplikace UAP/UFO Analytics (`data/usgov.json`, 0,9 MB), Render tedy nepotřebuje a jeho studený start ji nebrzdí. Proti návrhu se změnilo:
+
+- Datový most je varianta A (statický soubor), ale zdrojem je veřejný katalog v repozitáři `SVOBODA-KODUJE/ufo-analytics`, ne Supabase. `usgov_update.py` běží jednou týdně (`.github/workflows/aktualizace_usgov.yml`) a výstup se mění, jen když se změní katalog.
+- Katalog souřadnice neuvádí. Poloha je z ručního místopisu `data/usgov_places.json` se třemi stupni (obec, orientačně stát nebo moře, bez polohy). Nové místo skript vypíše do logu Action.
+- Ke srovnání s civilními hlášeními se používá jen datum, které aplikace označila jako datum pozorování (ne datum dokumentu), s přesností na dny: 38 spisů, z toho 22 s polohou. Časové srovnání navíc používá 685 datovaných pozorování ze stran spisů.
+- Režim `?embed=true` a iframe zavedené nejsou: bublina spisu ukazuje české shrnutí přímo na mapě a úplný rozbor se otevírá v aplikaci (`?view=split&doc=<source_id>`).
+- Opačný směr funguje přes `?usgov=<kód spisu>` nebo `?lat=..&lon=..&date=..&windowDays=..&radius=..&highlight=..`. Tlačítko v aplikaci UAP/UFO Analytics, které by tyto odkazy tvořilo, zatím chybí.
+- Navíc: test souběhu s řádky bez katalogových záznamů z Modré knihy (dvojí započtení), upozornění v bublině civilního hlášení, mise a oddíl ve velké zprávě, značka první várky v časové ose.
+
+Soubory: `usgov_layer.js`, `usgov_update.py`, `data/usgov.json`, `data/usgov_places.json`, `.github/workflows/aktualizace_usgov.yml`. Badatelská zpráva o archivu: `04_hloubkova_analyza_UAP_dat_z_vladniho_webu_USA.pdf` (tlačítko na `analyza.html`).
+
 **Panel Hloubková analýza a Nápověda jsou sjednocené s nástroji** (19. 12. 2026). Mise v panelu Hloubková analýza počítají každé hlášení jednou, hledají celá slova místo částí slov a kde to jde, používají stejné znaky jako Badatelské nástroje (`RC.featureMask`). Přibyly mise 5 Observables, Fyzické stopy, Radar/foto/video, Ve více archivech, Nejlépe popsané, Polární záře, Starty raket a Starlink, Vysvětlené případy a odkaz na Vlny hlášení. Velká zpráva používá stejné výběry jako mise (`selectMission` v `index.html`). Nápověda popisuje všechny současné nástroje v češtině i angličtině.
 
 **Fáze 5 (dokončení zbylých bodů návrhu) je hotová** (19. 12. 2026). Původní plán končil fází 4; fáze 5 doplňuje to, co z návrhu zbývalo:
