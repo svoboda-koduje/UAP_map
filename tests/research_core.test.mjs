@@ -373,5 +373,18 @@ const HOUR = 3600000;
     near(S[0].expected, 5 * 3 / 730, 1e-9, 'popis vln: obvyklý počet z roku před a po'); ok(S[0].inArea === 6 && S[1].ratio === Infinity, 'popis vln: počet v okruhu a vlna bez srovnání');
 }
 
+// --- polární záře ---
+{
+    const K = RC.decodeKp({ start: '2000-01-01', alphabet: '0123456789ABCDEFGHIJKLMNOPQR', kp: '0369CFIR' + '-0000000' });
+    const t0 = Date.UTC(2000, 0, 1);
+    ok(K.n === 16 && RC.kpAt(K, t0) === 0 && RC.kpAt(K, t0 + 3 * 3600000) === 1 && RC.kpAt(K, t0 + 21 * 3600000 + 5) === 9, 'Kp: dekódování a hodnota v čase');
+    ok(isNaN(RC.kpAt(K, t0 - 1)) && isNaN(RC.kpAt(K, t0 + 24 * 3600000)) && isNaN(RC.kpAt(K, t0 + 48 * 3600000)) && RC.kpAt(K, t0 + 27 * 3600000) === 0, 'Kp: mimo data a chybějící údaj');
+    near(RC.geomagLat(80.65, -72.68, 2020), 90, 0.01, 'geomagnetická šířka: pól'); near(RC.geomagLat(40.7, -74, 2020), 50.05, 0.1, 'geomagnetická šířka: New York');
+    near(RC.geomagLat(50.08, 14.42, 2020), 49.6, 0.2, 'geomagnetická šířka: Praha'); near(RC.geomagLat(-33.9, 151.2, 2020), -40.4, 0.2, 'geomagnetická šířka: Sydney');
+    near(RC.dipolePole(1925)[0], 78.575, 1e-6, 'geomagnetický pól: mezi roky'); ok(RC.dipolePole(1850)[0] === 78.68 && RC.dipolePole(2030)[1] === -72.68, 'geomagnetický pól: mimo tabulku');
+    near(RC.auroraLimit(0), 66.5, 1e-9, 'záře: hranice při Kp 0'); near(RC.auroraLimit(9), 48.1, 0.01, 'záře: hranice při Kp 9');
+    ok(RC.auroraPossible(50, 9) && !RC.auroraPossible(50, 5) && RC.auroraPossible(-53, 5) && !RC.auroraPossible(53, 5, 0) && RC.auroraPossible(65, 0), 'záře: kde může být vidět');
+}
+
 console.log(passed + ' testů prošlo, ' + failed + ' selhalo');
 process.exit(failed ? 1 : 0);

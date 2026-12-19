@@ -13,7 +13,8 @@
  *     vojenských prostorů a zlomů proti obyvatelstvu,
  *   - zemětřesení: počet hlášení po dnech kolem otřesu v okruhu,
  *   - kvalita záznamů: duplicity mezi archivy, úplnost údajů a znaky v popisu,
- *   - vlny hlášení: shluky v prostoru a čase (ST-DBSCAN).
+ *   - vlny hlášení: shluky v prostoru a čase (ST-DBSCAN),
+ *   - polární záře: kdy a kde mohla být podle Kp vidět.
  *
  * Výpočty jsou v research_core.js (window.RC), těžký výpočet polohy Slunce
  * běží ve Web Workeru (research_worker.js). Na mapu se modul napojuje přes
@@ -27,7 +28,7 @@
     const RC = root.RC;
     if (!RC) { console.warn('Badatelské nástroje: chybí research_core.js'); return; }
 
-    const VERSION = '4';
+    const VERSION = '5';
     const COLORS = ['#257de0', '#f47230', '#00b894'];   // tři kategorické barvy (ověřené i pro barvoslepost)
     const NEUTRAL = '#9aa0a6';
     const TOP_SOURCES = 12;
@@ -148,8 +149,8 @@
             // --- vzdálenostní profily ---
             rtSecNear: 'Vzdálenost od objektů',
             nearLayerLabel: 'Vrstva:', nearShow: 'Zobrazit objekty vrstvy na mapě', nearFilterLabel: 'Zobrazit jen pozorování ve vzdálenosti:', nearRun: 'Vzdálenostní profil vrstvy',
-            nearName_airports: 'Velká letiště', nearName_nuclear: 'Jaderná zařízení', nearName_military: 'Vojenské prostory (jen USA)', nearName_faults: 'Aktivní tektonické zlomy',
-            nearNames: { airports: 'Velká letiště', nuclear: 'Jaderná zařízení', military: 'Vojenské prostory USA', faults: 'Aktivní tektonické zlomy' },
+            nearName_airports: 'Velká letiště', nearName_nuclear: 'Jaderná zařízení', nearName_military: 'Vojenské prostory (jen USA)', nearName_faults: 'Aktivní tektonické zlomy', nearName_coast: 'Mořské pobřeží', nearName_power: 'Velké elektrárny (od 1000 MW)',
+            nearNames: { airports: 'Velká letiště', nuclear: 'Jaderná zařízení', military: 'Vojenské prostory USA', faults: 'Aktivní tektonické zlomy', coast: 'Mořské pobřeží', power: 'Velké elektrárny' },
             nearBand_1: 'Do 25 km', nearBand_2: '25 až 50 km', nearBand_3: '50 až 100 km', nearBand_4: '100 až 200 km', nearBand_0: 'Dál než 200 km',
             nearBands: ['dál než 200 km', 'do 25 km', '25–50 km', '50–100 km', '100–200 km'],
             rtStatusNear: 'Načítám vrstvu…',
@@ -163,6 +164,10 @@
             nearNote_nuclear: 'Elektrárny jsou ty, které byly v provozu kolem roku 2020. Zbraňová a zkušební zařízení jsou výběr 42 známých míst, ne úplný seznam.',
             nearNote_military: 'Zahrnuty jsou areály od 1 km². U základen je víc vojenského leteckého provozu.',
             nearNote_faults: 'V USA leží většina známých aktivních zlomů na západě, kde je hlášení na obyvatele víc i z jiných důvodů.',
+            nearNote_coast: 'Pobřeží je mořské, bez velkých jezer. Na mapě se nekreslí, je vidět v podkladu. U moře je volný výhled k obzoru a víc lodního i leteckého provozu.',
+            nearNote_power: 'Zahrnuty jsou elektrárny všech druhů s výkonem od 1000 MW, stav kolem roku 2020. Velké elektrárny stojí u velkých měst a u vody.',
+            nearSrc_coast: 'Pobřeží: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> 1:50m (volné dílo).',
+            nearSrc_power: 'Elektrárny: <a href="https://github.com/wri/global-power-plant-database" target="_blank" rel="noopener">WRI Global Power Plant Database</a> (CC BY 4.0).',
             nearMethod: '<strong>Metoda:</strong> hlášení i obyvatelé se do pásem řadí stejně, podle středu buňky o straně asi 9 km. Očekávaný podíl je podíl obyvatel státu, kteří v pásmu žijí, v roce každého hlášení. Nejistota poměru: 1000× náhodný výběr buněk mřížky 0,5° s vracením.',
             nearSrc_airports: 'Letiště: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a>, velká letiště (volné dílo).',
             nearSrc_nuclear: 'Jaderné elektrárny: <a href="https://github.com/wri/global-power-plant-database" target="_blank" rel="noopener">WRI Global Power Plant Database</a> (CC BY 4.0). Ostatní zařízení: vlastní seznam, souřadnice z Wikipedie.',
@@ -227,6 +232,20 @@
             waveLegend: 'Zobrazena vlna', waveClear: 'Zrušit',
             waveCaveat: '<strong>Omezení:</strong> vlna hlášení nemusí být vlna jevů. Vyvolá ji i jasný meteor, start rakety, ohňostroj nebo zpráva v médiích, po které lidé hlásí víc. Vlna se může řetězit: sousední hlášení na sebe navazují a celek je pak větší než zvolená vzdálenost.',
             waveMethod: '<strong>Metoda:</strong> shlukování ST-DBSCAN podle vzdálenosti a dne hlášení. Sloupec „proti obvyklému počtu“ dělí počet hlášení v okruhu vlny počtem, který ve stejném okruhu připadá na stejně dlouhé období v roce před vlnou a v roce po ní.',
+            // --- polární záře ---
+            rtSecAurora: 'Polární záře',
+            auroraLabel: 'Hlášení podle polární záře:', auroraOnly: 'Jen hlášení, kdy mohla být vidět polární záře', auroraHide: 'Skrýt hlášení, kdy mohla být vidět polární záře', auroraRun: 'Polární záře a Kp',
+            popAurora: 'Polární záře', popAuroraText: function (kp, ml) { return 'v tu dobu mohla být z místa vidět (Kp ' + kp + ', geomagnetická šířka ' + ml + '°)'; },
+            auroraTitle: 'Polární záře a geomagnetická aktivita',
+            auroraIntro: 'Nástroj pro každé hlášení se známým časem zjistí, zda v tu chvíli byla tma a zda místo leželo v dosahu polární záře při tehdejším indexu Kp. Počítá se z aktuálního výběru.',
+            auroraFilterOn: 'Filtr podle polární záře je zapnutý, takže výsledek je jím zkreslený.',
+            auroraCardN: 'hlášení se známým časem a Kp', auroraCardAu: 'mohla být vidět polární záře', auroraCardStorm: 'z hlášení při bouři (Kp od 5)',
+            auroraHChart: 'Podíl hlášení, při kterých mohla být vidět polární záře', auroraYAxis: 'Podíl hlášení', auroraThKp: 'Index Kp', auroraThN: 'Hlášení', auroraThDark: 'Z toho za tmy', auroraThAu: 'Mohla být vidět záře',
+            auroraBands: ['Kp 0 až 2 (klid)', 'Kp 3 až 4 (neklid)', 'Kp 5 až 6 (bouře)', 'Kp 7 až 9 (silná bouře)'],
+            auroraUnknown: function (n) { return 'Bez známého času nebo před rokem 1932 (bez Kp): ' + n + ' hlášení.'; },
+            auroraCaveat: '<strong>Omezení:</strong> „mohla být vidět“ neznamená, že vidět byla (oblačnost, světla měst, Měsíc), ani že hlášení popisuje polární záři. Je to horní odhad. Geomagnetická šířka je dipólové přiblížení s přesností asi 1 až 2 stupně a Kp je průměr za tři hodiny pro celou Zemi.',
+            auroraMethod: '<strong>Metoda:</strong> záře se počítá jako možná, když je Slunce aspoň 6° pod obzorem a geomagnetická šířka místa je nejvýš 4° pod hranicí, kam při daném Kp sahá záře v nadhlavníku (tabulka NOAA SWPC: Kp 0 = 66,5°, Kp 9 = 48,1°). Pro kontrolu souvislosti s Kp tato hlášení skryjte filtrem a spusťte rozbor v panelu Geomagnetická aktivita znovu.',
+            srcKp: 'Index Kp: <a href="https://kp.gfz.de/en/" target="_blank" rel="noopener">GFZ Potsdam</a> (Matzka a kol. 2021, CC BY 4.0).',
             srcLaunch: 'Starty raket: GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>), licence CC BY 4.0.'
         },
         en: {
@@ -338,8 +357,8 @@
             // --- distance profiles ---
             rtSecNear: 'Distance from objects',
             nearLayerLabel: 'Layer:', nearShow: 'Show the layer objects on the map', nearFilterLabel: 'Show only sightings at a distance of:', nearRun: 'Distance profile of the layer',
-            nearName_airports: 'Large airports', nearName_nuclear: 'Nuclear facilities', nearName_military: 'Military areas (USA only)', nearName_faults: 'Active tectonic faults',
-            nearNames: { airports: 'Large airports', nuclear: 'Nuclear facilities', military: 'US military areas', faults: 'Active tectonic faults' },
+            nearName_airports: 'Large airports', nearName_nuclear: 'Nuclear facilities', nearName_military: 'Military areas (USA only)', nearName_faults: 'Active tectonic faults', nearName_coast: 'Sea coast', nearName_power: 'Large power plants (1000 MW and more)',
+            nearNames: { airports: 'Large airports', nuclear: 'Nuclear facilities', military: 'US military areas', faults: 'Active tectonic faults', coast: 'Sea coast', power: 'Large power plants' },
             nearBand_1: 'Up to 25 km', nearBand_2: '25 to 50 km', nearBand_3: '50 to 100 km', nearBand_4: '100 to 200 km', nearBand_0: 'More than 200 km',
             nearBands: ['more than 200 km', 'up to 25 km', '25–50 km', '50–100 km', '100–200 km'],
             rtStatusNear: 'Loading the layer…',
@@ -353,6 +372,10 @@
             nearNote_nuclear: 'Power plants are those operating around 2020. Weapons and test facilities are a selection of 42 well-known sites, not a complete list.',
             nearNote_military: 'Areas of 1 km² and larger are included. There is more military air traffic near bases.',
             nearNote_faults: 'In the USA most known active faults lie in the west, where reports per inhabitant are higher for other reasons too.',
+            nearNote_coast: 'The coast is the sea coast, without large lakes. It is not drawn on the map; it is visible in the base map. By the sea there is an open view to the horizon and more ship and air traffic.',
+            nearNote_power: 'Power plants of all kinds with a capacity of 1000 MW or more are included, as of about 2020. Large power plants stand near large cities and near water.',
+            nearSrc_coast: 'Coast: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> 1:50m (public domain).',
+            nearSrc_power: 'Power plants: <a href="https://github.com/wri/global-power-plant-database" target="_blank" rel="noopener">WRI Global Power Plant Database</a> (CC BY 4.0).',
             nearMethod: '<strong>Method:</strong> reports and inhabitants are assigned to bands the same way, by the centre of a cell about 9 km across. The expected share is the share of the country\'s inhabitants living in the band in the year of each report. Uncertainty of the ratio: 0.5° grid cells are resampled with replacement 1000 times.',
             nearSrc_airports: 'Airports: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a>, large airports (public domain).',
             nearSrc_nuclear: 'Nuclear power plants: <a href="https://github.com/wri/global-power-plant-database" target="_blank" rel="noopener">WRI Global Power Plant Database</a> (CC BY 4.0). Other facilities: own list, coordinates from Wikipedia.',
@@ -417,6 +440,20 @@
             waveLegend: 'Wave shown', waveClear: 'Cancel',
             waveCaveat: '<strong>Limitations:</strong> a wave of reports need not be a wave of phenomena. A bright meteor, a rocket launch, fireworks or a media story that makes people report more will cause one too. A wave can chain: neighbouring reports follow on from each other and the whole is then larger than the chosen distance.',
             waveMethod: '<strong>Method:</strong> ST-DBSCAN clustering by distance and day of the report. The column "against the usual number" divides the number of reports within the radius of the wave by the number that falls on an equally long period in the same radius in the year before the wave and the year after it.',
+            // --- aurora ---
+            rtSecAurora: 'Aurora',
+            auroraLabel: 'Reports by aurora:', auroraOnly: 'Only reports when an aurora could be seen', auroraHide: 'Hide reports when an aurora could be seen', auroraRun: 'Aurora and Kp',
+            popAurora: 'Aurora', popAuroraText: function (kp, ml) { return 'it could be seen from the place at that time (Kp ' + kp + ', geomagnetic latitude ' + ml + '°)'; },
+            auroraTitle: 'Aurora and geomagnetic activity',
+            auroraIntro: 'For each report with a known time, this tool checks whether it was dark at that moment and whether the place lay within reach of the aurora at the Kp index of that time. It uses the current selection.',
+            auroraFilterOn: 'The aurora filter is on, so the result is biased by it.',
+            auroraCardN: 'reports with a known time and Kp', auroraCardAu: 'an aurora could be seen', auroraCardStorm: 'of reports during a storm (Kp 5 and above)',
+            auroraHChart: 'Share of reports during which an aurora could be seen', auroraYAxis: 'Share of reports', auroraThKp: 'Kp index', auroraThN: 'Reports', auroraThDark: 'Of which in darkness', auroraThAu: 'Aurora could be seen',
+            auroraBands: ['Kp 0 to 2 (quiet)', 'Kp 3 to 4 (unsettled)', 'Kp 5 to 6 (storm)', 'Kp 7 to 9 (strong storm)'],
+            auroraUnknown: function (n) { return 'Without a known time or before 1932 (no Kp): ' + n + ' reports.'; },
+            auroraCaveat: '<strong>Limitations:</strong> "could be seen" does not mean it was seen (clouds, city lights, the Moon), nor that the report describes an aurora. It is an upper estimate. Geomagnetic latitude is a dipole approximation accurate to about 1 to 2 degrees, and Kp is a three-hour average for the whole Earth.',
+            auroraMethod: '<strong>Method:</strong> an aurora counts as possible when the Sun is at least 6° below the horizon and the geomagnetic latitude of the place is at most 4° below the limit reached by the overhead aurora at the given Kp (NOAA SWPC table: Kp 0 = 66.5°, Kp 9 = 48.1°). To check the link with Kp, hide these reports with the filter and run the analysis in the Geomagnetic activity panel again.',
+            srcKp: 'Kp index: <a href="https://kp.gfz.de/en/" target="_blank" rel="noopener">GFZ Potsdam</a> (Matzka et al. 2021, CC BY 4.0).',
             srcLaunch: 'Rocket launches: GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>), licence CC BY 4.0.'
         }
     };
@@ -453,6 +490,7 @@
         near: {}, nearBusy: {}, nearId: 'airports', nearFilter: 'all', nearShow: false, nearGroup: null, nearRenderer: null,
         quakes: null, quakeBusy: null, quakeMag: 4.5, quakeKm: 100, quakeFilter: 'all', quakeSel: null,
         dups: null, dupBusy: null, dupData: null, dupFilter: 'all', infoMin: 0, featFilter: 'all',
+        kp: null, kpBusy: null, auroraFilter: 'all',
         waveKm: 50, waveDays: 2, waveMin: 5, waveRun: 0, waveShow: null, waveInfo: null, waveList: null
     };
 
@@ -597,6 +635,7 @@
         if (state.lightFilter !== 'all' && state.light && lightOf(it) !== +state.lightFilter) return false;
         if (state.nearFilter !== 'all' && state.near[state.nearId] && nearOf(it, state.nearId) !== +state.nearFilter) return false;
         if (state.quakeFilter !== 'all' && state.quakes && !quakeOf(it)[state.quakeFilter]) return false;
+        if (state.auroraFilter !== 'all' && state.kp && (state.auroraFilter === 'only' ? auroraOf(it) !== 1 : auroraOf(it) === 1)) return false;
         if (state.infoMin > 0 && !(it.info >= state.infoMin)) return false;
         if (state.featFilter !== 'all') {
             const m = featOf(it);
@@ -607,6 +646,18 @@
         }
         if (state.waveShow !== null && !(it._wr === state.waveRun && it._wv === state.waveShow)) return false;
         return true;
+    }
+    /* Polární záře: 1 = v čase a místě hlášení mohla být vidět (tma a geomagnetická šířka
+     * v dosahu oválu při daném Kp), 0 = nemohla, -1 = chybí čas nebo Kp */
+    function auroraOf(it) {
+        if (it._au !== undefined) return it._au;
+        const a = it._sa;
+        if (!(a === a) || a === undefined || !state.kp) return (it._au = -1);
+        const kp = RC.kpAt(state.kp, it._ut);
+        if (kp !== kp) return (it._au = -1);
+        it._ak = kp;
+        it._au = (a < AURORA_SUN && RC.auroraPossible(RC.geomagLat(it.lat, it.lon, it.year), kp)) ? 1 : 0;
+        return it._au;
     }
     // Text popisu bez strojových polí na konci a znaky v něm (bitová maska podle RC.FEATURE_IDS)
     function textOf(it) {
@@ -712,6 +763,9 @@
         if (state.dups && (it._dh === 1 || it._dn >= 2)) {
             html += '<div class="rt-popup-line"><strong>🗂️ ' + esc(t('popDup')) + ':</strong> ' + esc(it._dk === 1 ? t('popDupSame') : t('popDupMulti')(it._dn, it._dh === 1)) + '</div>';
         }
+        if (state.kp && state.sunReady && auroraOf(it) === 1) {
+            html += '<div class="rt-popup-line"><strong>🌌 ' + esc(t('popAurora')) + ':</strong> ' + esc(t('popAuroraText')(fmt(it._ak, 1), Math.round(Math.abs(RC.geomagLat(it.lat, it.lon, it.year))))) + '</div>';
+        }
         if (state.quakes) {
             const qm = quakeOf(it), hit = qm.after || qm.before;
             if (hit) {
@@ -738,6 +792,7 @@
         if (state.light) out.night_light_class = lightOf(it) >= 0 ? lightOf(it) : '';
         out.category = it.category || ''; out.info_score = (it.info === null || it.info === undefined) ? '' : it.info;
         out.text_features = RC.FEATURE_IDS.filter(function (id, i) { return featOf(it) & (1 << i); }).join('+');
+        if (state.kp && state.sunReady) { const au = auroraOf(it); out.aurora_possible = au < 0 ? '' : au; }
         if (state.dups) { out.duplicate_kind = it._dk || 0; out.hidden_when_counted_once = it._dh || 0; out.n_archives = it._dn || 1; }
         if (state.quakes) { const qm = quakeOf(it); out.quake_3d_before_report = qm.after ? 1 : 0; out.quake_3d_after_report = qm.before ? 1 : 0; }
         Object.keys(state.near).forEach(function (id) { const b = nearOf(it, id); out['km_band_' + id] = b < 0 ? '' : NEAR_CSV[b]; });
@@ -750,8 +805,8 @@
     }
 
     function resetFilter() {
-        state.srcFilter = 'all'; state.explFilter = 'all'; state.sunFilter = 'all'; state.launchFilter = 'all'; state.colorBy = 'none'; state.lightFilter = 'all'; state.nearFilter = 'all'; state.quakeFilter = 'all'; state.dupFilter = 'all'; state.infoMin = 0; state.featFilter = 'all'; state.waveShow = null; state.waveInfo = null;
-        [['rt-src', 'all'], ['rt-expl', 'all'], ['rt-sun', 'all'], ['rt-launch', 'all'], ['rt-color', 'none'], ['rt-light', 'all'], ['rt-near-filter', 'all'], ['rt-quake-filter', 'all'], ['rt-dup', 'all'], ['rt-info', '0'], ['rt-feat', 'all']].forEach(function (p) { const el = $(p[0]); if (el) el.value = p[1]; });
+        state.srcFilter = 'all'; state.explFilter = 'all'; state.sunFilter = 'all'; state.launchFilter = 'all'; state.colorBy = 'none'; state.lightFilter = 'all'; state.nearFilter = 'all'; state.quakeFilter = 'all'; state.dupFilter = 'all'; state.auroraFilter = 'all'; state.infoMin = 0; state.featFilter = 'all'; state.waveShow = null; state.waveInfo = null;
+        [['rt-src', 'all'], ['rt-expl', 'all'], ['rt-sun', 'all'], ['rt-launch', 'all'], ['rt-color', 'none'], ['rt-light', 'all'], ['rt-near-filter', 'all'], ['rt-quake-filter', 'all'], ['rt-dup', 'all'], ['rt-aurora', 'all'], ['rt-info', '0'], ['rt-feat', 'all']].forEach(function (p) { const el = $(p[0]); if (el) el.value = p[1]; });
         updateLegend();
     }
 
@@ -768,7 +823,7 @@
         if (state.waveShow !== null && state.waveInfo) {
             rows.push('<span class="rt-legend-item"><span><strong>' + esc(t('waveLegend')) + ':</strong> ' + esc(state.waveInfo) + '</span><button type="button" id="rt-wave-clear" class="rt-legend-btn">' + esc(t('waveClear')) + '</button></span>');
         }
-        if (state.nearShow && state.near[state.nearId]) {
+        if (state.nearShow && state.near[state.nearId] && state.near[state.nearId].features.items.length) {
             rows.push('<span class="rt-legend-item"><i style="background:' + NEAR_COLOR + '"></i>' + esc(t('nearNames')[state.nearId]) + ' (' + fmt(state.near[state.nearId].features.items.length, 0) + ')</span>');
         }
         if (!rows.length) { if (el) el.style.display = 'none'; return; }
@@ -1432,7 +1487,7 @@
     }
 
     // --- vzdálenostní profil: hlášení podle vzdálenosti od objektů vrstvy proti obyvatelstvu ---
-    const NEAR_LAYERS = ['airports', 'nuclear', 'military', 'faults'];
+    const NEAR_LAYERS = ['airports', 'nuclear', 'military', 'faults', 'coast', 'power'];
     const NEAR_ORDER = [1, 2, 3, 4, 0];                                   // pořadí pásem ve výpisu
     const NEAR_CSV = ['200+', '0-25', '25-50', '50-100', '100-200'];      // podle čísla třídy
     const NEAR_COLOR = '#8e24aa';                                         // objekty vrstvy na mapě: odlišná od shluků (oranžová, žlutá, zelená) i od mřížky (modrá)
@@ -1460,7 +1515,7 @@
         if (!m) return;
         if (state.nearGroup) { m.removeLayer(state.nearGroup); state.nearGroup = null; }
         const Lg = state.near[state.nearId];
-        if (!state.nearShow || !Lg || !Lg.features) { updateLegend(); return; }
+        if (!state.nearShow || !Lg || !Lg.features || !Lg.features.items.length) { updateLegend(); return; }
         if (!state.nearRenderer) {
             m.createPane('rtNearPane'); m.getPane('rtNearPane').style.zIndex = 460;
             state.nearRenderer = L.canvas({ pane: 'rtNearPane', padding: 0.2 });
@@ -1504,7 +1559,7 @@
             const word = function (r) { const v = RC.spatialVerdict(r); return t(v === 'more' ? 'lvMore' : (v === 'less' ? 'lvLess' : (v === 'none' ? 'lvNone' : 'lvWeak'))); };
 
             let html = '<p class="rt-note">' + t('nearIntro') + (usOnly ? ' ' + t('nearUsOnly') : '') + '</p><div class="rt-cards">' + card(fmt(cells.length, 0), t('mtnN')) +
-                card(fmt(Lg.features.items.length, 0), t('nearCardObjects')) + '</div>' +
+                (Lg.features.items.length ? card(fmt(Lg.features.items.length, 0), t('nearCardObjects')) : '') + '</div>' +
                 '<h4>' + esc(t('nearHChart')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-near"></canvas></div>' +
                 '<table class="rt-table rt-table-first"><tr><th>' + esc(t('nearThBand')) + '</th><th>' + esc(t('lightThObs')) + '</th><th>' + esc(t('lightThExp')) + '</th><th>' +
                 esc(t('mtnThRatio')) + '</th><th>' + esc(t('lightThVerdict')) + '</th><th>' + esc(t('nearThLocal')(NEAR_TILE)) + '</th></tr>';
@@ -1610,6 +1665,58 @@
                 options: options
             }));
         }).catch(noData).then(function () { busy('rt-quake-run', false); });
+    }
+
+    // --- polární záře: kdy a kde mohla být podle Kp vidět ---
+    const AURORA_SUN = -6;                      // Slunce aspoň 6° pod obzorem
+    const KP_BANDS = [[0, 3], [3, 5], [5, 7], [7, 10]];
+
+    function ensureAurora() {
+        if (state.kp && state.sunReady) return Promise.resolve(state.kp);
+        if (state.kpBusy) return state.kpBusy;
+        const getKp = state.kp ? Promise.resolve(state.kp) : fetch('kp_data.json', { cache: 'no-cache' })
+            .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(function (json) { state.kp = RC.decodeKp(json); return state.kp; });
+        state.kpBusy = Promise.all([ensureSun(), getKp]).then(function () {
+            const all = data();
+            for (let i = 0; i < all.length; i++) all[i]._au = undefined;
+            state.kpBusy = null; setStatus(''); return state.kp;
+        }).catch(function (err) { state.kpBusy = null; setStatus(t('rtStatusErr'), true); console.warn('Badatelské nástroje: data Kp se nepodařilo načíst:', err); throw err; });
+        return state.kpBusy;
+    }
+
+    function runAurora() {
+        busy('rt-aurora-run', true);
+        return ensureAurora().then(function () {
+            const items = currentItems(), rows = KP_BANDS.map(function () { return { n: 0, dark: 0, au: 0 }; });
+            let n = 0, au = 0, unknown = 0;
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i], a = auroraOf(it);
+                if (a < 0) { unknown++; continue; }
+                n++; if (a === 1) au++;
+                for (let k = 0; k < KP_BANDS.length; k++) {
+                    if (it._ak >= KP_BANDS[k][0] && it._ak < KP_BANDS[k][1]) { rows[k].n++; if (it._sa < AURORA_SUN) rows[k].dark++; if (a === 1) rows[k].au++; break; }
+                }
+            }
+            if (!n) throw new Error('nodata');
+            const storm = { n: rows[2].n + rows[3].n, au: rows[2].au + rows[3].au }, names = t('auroraBands');
+            const pct = function (a, b) { return b ? fmt(100 * a / b, 1) + ' %' : '–'; };
+            let html = '<p class="rt-note">' + t('auroraIntro') + '</p>' + (state.auroraFilter !== 'all' ? '<p class="rt-note"><strong>' + esc(t('auroraFilterOn')) + '</strong></p>' : '') +
+                '<div class="rt-cards">' + card(fmt(n, 0), t('auroraCardN')) + card(fmt(au, 0) + ' <small>(' + pct(au, n) + ')</small>', t('auroraCardAu')) +
+                card(pct(storm.au, storm.n), t('auroraCardStorm')) + '</div>' +
+                '<h4>' + esc(t('auroraHChart')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-aurora"></canvas></div>' +
+                '<table class="rt-table rt-table-first"><tr><th>' + esc(t('auroraThKp')) + '</th><th>' + esc(t('auroraThN')) + '</th><th>' + esc(t('auroraThDark')) + '</th><th>' + esc(t('auroraThAu')) + '</th><th>' + esc(t('dupThShare')) + '</th></tr>';
+            rows.forEach(function (r, k) { html += '<tr><td>' + esc(names[k]) + '</td><td>' + fmt(r.n, 0) + '</td><td>' + fmt(r.dark, 0) + '</td><td>' + fmt(r.au, 0) + '</td><td>' + pct(r.au, r.n) + '</td></tr>'; });
+            html += '</table><p class="rt-note">' + t('auroraUnknown')(fmt(unknown, 0)) + '</p><div class="rt-method"><p>' + t('auroraCaveat') + '</p><p>' + t('auroraMethod') + '</p><p>' + t('srcKp') + '</p></div>';
+            const csv = ['kp_band;reports;reports_in_darkness;aurora_possible;share'];
+            rows.forEach(function (r, k) { csv.push(KP_BANDS[k][0] + '-' + (KP_BANDS[k][1] - 1) + ';' + r.n + ';' + r.dark + ';' + r.au + ';' + (r.n ? (r.au / r.n).toFixed(5) : '')); });
+            openModal(t('auroraTitle'), html, { name: 'uap_aurora_' + n + '.csv', lines: csv });
+            state.charts.push(new Chart($('rt-chart-aurora').getContext('2d'), {
+                type: 'bar',
+                data: { labels: names, datasets: [{ label: t('auroraYAxis'), data: rows.map(function (r) { return r.n ? +(100 * r.au / r.n).toFixed(2) : 0; }), backgroundColor: COLORS[0], borderRadius: 4, maxBarThickness: 60 }] },
+                options: barOptions(t('auroraThKp'), '%', false)
+            }));
+        }).catch(noData).then(function () { busy('rt-aurora-run', false); });
     }
 
     // --- duplicity mezi archivy ---
@@ -1943,6 +2050,9 @@
             '<label class="rt-check"><input type="checkbox" id="rt-near-show"><span data-translate-key="nearShow"></span></label>' +
             '<label for="rt-near-filter" data-translate-key="nearFilterLabel"></label><select id="rt-near-filter">' + opt('all', 'rtLightAll') + NEAR_ORDER.map(function (k) { return opt(String(k), 'nearBand_' + k); }).join('') + '</select>' +
             '<button id="rt-near-run" class="primary-button" data-translate-key="nearRun"></button>' +
+            '<h4 data-translate-key="rtSecAurora"></h4>' +
+            '<label for="rt-aurora" data-translate-key="auroraLabel"></label><select id="rt-aurora">' + opt('all', 'rtLightAll') + opt('only', 'auroraOnly') + opt('hide', 'auroraHide') + '</select>' +
+            '<button id="rt-aurora-run" class="primary-button" data-translate-key="auroraRun"></button>' +
             '<h4 data-translate-key="rtSecQuality"></h4>' +
             '<label for="rt-dup" data-translate-key="dupLabel"></label><select id="rt-dup">' + opt('all', 'dupAll') + opt('once', 'dupOnce') + opt('multi', 'dupMulti') + opt('hidden', 'dupHidden') + '</select>' +
             '<button id="rt-dup-run" class="primary-button" data-translate-key="dupRun"></button>' +
@@ -2039,6 +2149,13 @@
                 .catch(function () { self.value = 'all'; state.dupFilter = 'all'; });
         });
         $('rt-dup-run').addEventListener('click', runDups);
+        $('rt-aurora').addEventListener('change', function () {
+            const want = this.value, self = this;
+            if (want === 'all') { state.auroraFilter = 'all'; redrawMap(); return; }
+            ensureAurora().then(function () { state.auroraFilter = want; redrawMap(); })
+                .catch(function () { self.value = 'all'; state.auroraFilter = 'all'; });
+        });
+        $('rt-aurora-run').addEventListener('click', runAurora);
         $('rt-info').addEventListener('change', function () { state.infoMin = +this.value; redrawMap(); });
         $('rt-feat').addEventListener('change', function () { state.featFilter = this.value; redrawMap(); });
         $('rt-feat-run').addEventListener('click', runFeatures);
@@ -2100,7 +2217,7 @@
     if (root.UAPLayers) root.UAPLayers.register(layer);
     root.RT = {
         state: state, layer: layer, ensureSun: ensureSun, ensureLaunches: ensureLaunches, ensureFlags: ensureFlags,
-        runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, ensureNear: ensureNear, runNear: runNear, ensureQuakes: ensureQuakes, runQuakes: runQuakes, ensureDups: ensureDups, runDups: runDups, runFeatures: runFeatures, runWaves: runWaves, showWave: showWave, clearWave: clearWave, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
+        runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, ensureNear: ensureNear, runNear: runNear, ensureQuakes: ensureQuakes, runQuakes: runQuakes, ensureDups: ensureDups, runDups: runDups, ensureAurora: ensureAurora, runAurora: runAurora, runFeatures: runFeatures, runWaves: runWaves, showWave: showWave, clearWave: clearWave, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
         eventsForTimeline: eventsForTimeline, fmt: fmt
     };
 

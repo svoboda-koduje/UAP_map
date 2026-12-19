@@ -4,7 +4,7 @@
 UAP mapa - prostorové vrstvy pro vzdálenostní profily (layers_update.py)
 ------------------------------------------------------------------------
 Pro každou vrstvu (letiště, jaderná zařízení, vojenské prostory USA, aktivní
-zlomy) připraví soubor data/layers/<vrstva>.json:
+zlomy, mořské pobřeží, velké elektrárny) připraví soubor data/layers/<vrstva>.json:
 
   - pásma vzdálenosti od nejbližšího objektu v mřížce 5' (do 25, 50, 100 a
     200 km), délkově kódovaná,
@@ -26,7 +26,9 @@ Zdroje:
     zbraňová a zkušební zařízení: vlastní seznam, souřadnice z Wikipedie,
   - vojenské prostory USA: US Census Bureau TIGER/Line 2024 (volné dílo),
   - aktivní zlomy: GEM Global Active Faults (Styron a Pagani 2020), CC BY-SA 4.0.
-    Soubor data/layers/faults.json je odvozená databáze pod stejnou licencí.
+    Soubor data/layers/faults.json je odvozená databáze pod stejnou licencí,
+  - mořské pobřeží: Natural Earth 1:50m (volné dílo), bez jezer,
+  - velké elektrárny: WRI Global Power Plant Database (CC BY 4.0), výkon od 1000 MW.
 
 Formát výstupu čte funkce decodeLight v research_core.js.
 """
@@ -60,6 +62,8 @@ POWER_URL = 'https://raw.githubusercontent.com/wri/global-power-plant-database/m
 MILITARY_URL = 'https://www2.census.gov/geo/tiger/TIGER2024/MIL/tl_2024_us_mil.zip'
 FAULTS_URL = 'https://raw.githubusercontent.com/GEMScienceTools/gem-global-active-faults/master/geojson/gem_active_faults_harmonized.geojson'
 WIKI_API = 'https://en.wikipedia.org/w/api.php'
+COAST_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_coastline.geojson'
+POWER_MIN_MW = 1000.0                 # velké elektrárny všech druhů
 MILITARY_MIN_KM2 = 1.0                # menší areály (úřady, nemocnice) se vynechají
 
 # Zbraňová, zkušební a raketová zařízení (názvy článků anglické Wikipedie, odkud se berou souřadnice)
@@ -262,6 +266,41 @@ def load_faults(cache):
     return lines, np.vstack(dense)
 
 
+def load_coast(cache):
+    """Vrací body mořského pobřeží pro výpočet vzdálenosti."""
+    path = os.path.join(cache, 'ne_50m_coastline.geojson')
+    fetch_file(COAST_URL, path)
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    dense = []
+    for feat in data['features']:
+        g = feat.get('geometry') or {}
+        parts = [g['coordinates']] if g.get('type') == 'LineString' else (g.get('coordinates') if g.get('type') == 'MultiLineString' else [])
+        for part in parts:
+            if len(part) >= 2:
+                dense.append(densify(part, 0.04))
+    if len(dense) < 1000:
+        raise SystemExit('CHYBA: podezřele málo úseků pobřeží (%d).' % len(dense))
+    return np.vstack(dense)
+
+
+def load_power(cache):
+    path = os.path.join(cache, 'power_plants.csv')
+    fetch_file(POWER_URL, path)
+    items = []
+    with open(path, encoding='utf-8', newline='') as f:
+        for row in csv.DictReader(f):
+            try:
+                mw = float(row['capacity_mw'])
+            except ValueError:
+                continue
+            if mw >= POWER_MIN_MW:
+                items.append([round(float(row['latitude']), 3), round(float(row['longitude']), 3), row['name'][:60], '%s, %d MW' % (row['primary_fuel'], round(mw))])
+    if len(items) < 1000:
+        raise SystemExit('CHYBA: podezřele málo velkých elektráren (%d).' % len(items))
+    return items
+
+
 # --- sestavení vrstvy ---------------------------------------------------------
 def build(layer_id, dist, features, meta, pop, flat, iso):
     cls = np.zeros((NY5, NX5), dtype=np.uint8)
@@ -297,7 +336,7 @@ def new_dist():
 
 def main():
     cache = sys.argv[1] if len(sys.argv) > 1 else 'population_cache'
-    wanted = sys.argv[2:] or ['airports', 'nuclear', 'military', 'faults']
+    wanted = sys.argv[2:] or ['airports', 'nuclear', 'military', 'faults', 'coast', 'power']
     with open(POPULATION, encoding='utf-8') as f:
         popjson = json.load(f)
     flat = np.unpackbits(np.frombuffer(base64.b64decode(popjson['mask']), dtype=np.uint8), bitorder='little')[:popjson['nx'] * popjson['ny']].astype(bool)
@@ -338,6 +377,20 @@ def main():
         burn_points(dense[:, 1], dense[:, 0], dist)
         build('faults', dist, {'type': 'lines', 'items': lines},
               {'source': 'GEM Global Active Faults Database (Styron a Pagani 2020, doi:10.1177/8755293020944182)', 'licence': 'CC BY-SA 4.0'}, pop, flat, iso)
+    if 'coast' in wanted:
+        print('mořské pobřeží…', flush=True)
+        dense = load_coast(cache)
+        dist = new_dist()
+        burn_points(dense[:, 1], dense[:, 0], dist)
+        build('coast', dist, {'type': 'none', 'items': []},
+              {'source': 'Natural Earth 1:50m, coastline (naturalearthdata.com)', 'licence': 'public domain'}, pop, flat, iso)
+    if 'power' in wanted:
+        print('velké elektrárny…', flush=True)
+        items = load_power(cache)
+        dist = new_dist()
+        burn_points([i[0] for i in items], [i[1] for i in items], dist)
+        build('power', dist, {'type': 'points', 'items': items},
+              {'source': 'WRI Global Power Plant Database 1.3, elektrárny od %d MW' % POWER_MIN_MW, 'licence': 'CC BY 4.0'}, pop, flat, iso)
 
 
 if __name__ == '__main__':

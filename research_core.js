@@ -1111,6 +1111,47 @@
         return list;
     }
 
+    /* ---------- 10. polární záře: Kp a geomagnetická šířka ---------- */
+
+    // kp_data.json (viz kp_update.py): osm znaků na den, znak = Kp ve třetinách podle abecedy
+    function decodeKp(json) {
+        const str = json.kp, lut = new Uint8Array(128).fill(255), k3 = new Uint8Array(str.length);
+        for (let i = 0; i < json.alphabet.length; i++) lut[json.alphabet.charCodeAt(i)] = i;
+        for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); k3[i] = c < 128 ? lut[c] : 255; }
+        return { start: Date.parse(json.start + 'T00:00:00Z'), n: k3.length, k3: k3 };
+    }
+    // Kp v tříhodinovém okně, do kterého patří čas utMs (NaN = údaj není)
+    function kpAt(K, utMs) {
+        const i = Math.floor((utMs - K.start) / 10800000);
+        return (i >= 0 && i < K.n && K.k3[i] !== 255) ? K.k3[i] / 3 : NaN;
+    }
+    // Severní geomagnetický pól (osa dipólu) podle modelu IGRF: rok, šířka, délka
+    const DIPOLE_POLE = [[1900, 78.68, -68.79], [1950, 78.47, -68.85], [1980, 78.81, -70.76], [2000, 79.61, -71.57], [2010, 80.09, -72.21], [2020, 80.65, -72.68]];
+    function dipolePole(year) {
+        const T = DIPOLE_POLE;
+        if (!(year > T[0][0])) return [T[0][1], T[0][2]];
+        for (let i = 1; i < T.length; i++) {
+            if (year <= T[i][0]) {
+                const f = (year - T[i - 1][0]) / (T[i][0] - T[i - 1][0]);
+                return [T[i - 1][1] + f * (T[i][1] - T[i - 1][1]), T[i - 1][2] + f * (T[i][2] - T[i - 1][2])];
+            }
+        }
+        return [T[T.length - 1][1], T[T.length - 1][2]];
+    }
+    // Geomagnetická šířka místa (dipólové přiblížení, přesnost asi 1 až 2 stupně)
+    function geomagLat(lat, lon, year) {
+        const pole = dipolePole(year);
+        const x = Math.sin(lat * RAD) * Math.sin(pole[0] * RAD) + Math.cos(lat * RAD) * Math.cos(pole[0] * RAD) * Math.cos((lon - pole[1]) * RAD);
+        return Math.asin(Math.max(-1, Math.min(1, x))) / RAD;
+    }
+    /* Geomagnetická šířka, do které při daném Kp sahá polární záře v nadhlavníku
+     * (tabulka NOAA SWPC: Kp 0 = 66,5°, Kp 9 = 48,1°). Nízko nad obzorem je záře vidět
+     * ještě o několik stupňů blíž k rovníku (margin, výchozí 4°). */
+    function auroraLimit(kp) { return 66.5 - 2.044 * kp; }
+    function auroraPossible(magLat, kp, margin) {
+        return Math.abs(magLat) >= auroraLimit(kp) - (margin === undefined ? 4 : margin);
+    }
+
     return {
         MS_DAY: MS_DAY, EPOCH_1900: EPOCH_1900, STARLINK_FIRST_DAY: STARLINK_FIRST_DAY, LAUNCH_WINDOW: LAUNCH_WINDOW,
         EXPL_GROUPS: EXPL_GROUPS,
@@ -1127,6 +1168,7 @@
         decodeQuakes: decodeQuakes, bucketPoints: bucketPoints, forNear: forNear, selectQuakes: selectQuakes,
         epochCounts: epochCounts, epochProfile: epochProfile, epochSummary: epochSummary, quakeNear: quakeNear,
         FEATURE_IDS: FEATURE_IDS, featureMask: featureMask, infoScore: infoScore, categoryOf: categoryOf, textKey: textKey,
-        findDuplicates: findDuplicates, stDbscan: stDbscan, waveSummaries: waveSummaries
+        findDuplicates: findDuplicates, stDbscan: stDbscan, waveSummaries: waveSummaries,
+        decodeKp: decodeKp, kpAt: kpAt, dipolePole: dipolePole, geomagLat: geomagLat, auroraLimit: auroraLimit, auroraPossible: auroraPossible
     };
 });

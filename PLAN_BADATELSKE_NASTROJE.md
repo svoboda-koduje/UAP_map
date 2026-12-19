@@ -36,7 +36,12 @@ Podklad: dokument „Návrh na rozšíření badatelských nástrojů UAP mapy�
 - Filtr kategorií A/B/C je oživený: A = katalog uvádí vysvětlení, B = úplnost 0 nebo 1, C = ostatní. Kategorie A je nově ve výchozím stavu zaškrtnutá, aby se nezměnil počet zobrazených záznamů.
 - Krok 4.1 (vlny): vlny se hledají v aktuálním výběru bez duplicit. Vlnu lze zobrazit na mapě, odkaz do přehrávače zavedený není.
 
-Kroky 4.4 až 4.6 (geomagnetické pole a aurorální ovál, Hpo/Dst a sluneční erupce, pobřeží a energetická infrastruktura) zatím zavedené nejsou.
+**Kroky 4.4 a 4.6 jsou hotové zčásti** (19. 12. 2026):
+
+- Krok 4.4: zavedená je polární záře. Nástroj pro každé hlášení určí, zda byla tma a zda místo leželo v dosahu záře při tehdejším Kp (geomagnetická šířka v dipólovém přiblížení, hranice podle tabulky NOAA SWPC). Hlášení lze filtrovat a rozbor Kp spustit bez nich. Intenzita pole podle IGRF a Jihoatlantická anomálie zavedené nejsou: anomálie leží nad Jižní Amerikou a jižním Atlantikem, odkud je v databázi málo hlášení, takže by srovnání nemělo o co se opřít.
+- Krok 4.6: přibyly vrstvy mořské pobřeží (Natural Earth) a velké elektrárny od 1000 MW (WRI). Šelf a přenosová soustava zavedené nejsou.
+
+**Krok 4.5 zavedený není.** Dst (WDC Kyoto) se nesmí bez svolení dál šířit. Hpo má smysl jen u hlášení s přesným časem, kterých je málo. Seznam slunečních erupcí je potřeba složit ze dvou zdrojů (NOAA NCEI do roku 2017, NASA DONKI od roku 2010) a druhý z nich nebyl při přípravě dostupný.
 
 Soubory fáze 3: `layers_update.py` (ruční spuštění po `population_update.py`), `data/layers/*.json`, `quake_update.py`, `data/quakes.json`, `.github/workflows/aktualizace_zemetreseni.yml` (měsíčně).
 
