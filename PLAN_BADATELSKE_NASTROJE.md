@@ -31,7 +31,7 @@ Podklad: dokument „Návrh na rozšíření badatelských nástrojů UAP mapy�
 
 **Fáze 4, kroky 4.1 až 4.3 jsou hotové** (19. 12. 2026). Proti plánu se změnilo:
 
-- Krok 4.3 (duplicity): rozsah je mnohem větší než původní odhad 7 769 případů. Katalogový zdroj `UFOReportCtr` je archiv NUFORC, takže 48 699 hlášení NUFORC je v databázi dvakrát. Dalších 43 015 záznamů je týž případ z jiného archivu. Při počítání jednou zbývá 232 157 záznamů z 323 871. Režim „počítat jednou“ je volitelný, výchozí stav zůstává beze změny.
+- Krok 4.3 (duplicity): rozsah je mnohem větší než původní odhad 7 769 případů. Katalogový zdroj `UFOReportCtr` je archiv NUFORC, takže 48 699 hlášení NUFORC je v databázi dvakrát. Dalších 43 015 záznamů je týž případ z jiného archivu. Při počítání jednou zbývá 232 157 záznamů z 323 871. Režim „počítat jednou“ je od 19. 12. 2026 výchozí (rozhodnutí autora webu); volba „Zobrazit všechny záznamy včetně duplicit“ vrací původní stav.
 - Krok 4.2 (hodnocení): kód `Type` se nepoužívá, protože k němu chybí kódovník. Úplnost údajů (0 až 5) se počítá z času, tvaru, trvání, délky popisu a barvy nebo zvuku. Znaky v popisu jsou klíčová slova v sedmi skupinách. Trvání se počítá jen jako uvedené nebo neuvedené, protože katalogové záznamy ho mají v jiných jednotkách než NUFORC.
 - Filtr kategorií A/B/C je oživený: A = katalog uvádí vysvětlení, B = úplnost 0 nebo 1, C = ostatní. Kategorie A je nově ve výchozím stavu zaškrtnutá, aby se nezměnil počet zobrazených záznamů.
 - Krok 4.1 (vlny): vlny se hledají v aktuálním výběru bez duplicit. Vlnu lze zobrazit na mapě, odkaz do přehrávače zavedený není.

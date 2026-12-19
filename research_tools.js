@@ -28,7 +28,8 @@
     const RC = root.RC;
     if (!RC) { console.warn('Badatelské nástroje: chybí research_core.js'); return; }
 
-    const VERSION = '5';
+    const VERSION = '6';
+    const DUP_DEFAULT = 'once';              // výchozí stav: každé hlášení se počítá jednou
     const COLORS = ['#257de0', '#f47230', '#00b894'];   // tři kategorické barvy (ověřené i pro barvoslepost)
     const NEUTRAL = '#9aa0a6';
     const TOP_SOURCES = 12;
@@ -194,7 +195,7 @@
             srcQuake: function (d) { return 'Zemětřesení: <a href="https://earthquake.usgs.gov/earthquakes/search/" target="_blank" rel="noopener">katalog USGS (ComCat)</a>, volné dílo, od roku 1960. Stav k ' + d + '.'; },
             // --- kvalita záznamů, duplicity, vlny ---
             rtSecQuality: 'Kvalita záznamů a duplicity',
-            dupLabel: 'Duplicitní záznamy:', dupAll: 'Zobrazit všechny záznamy', dupOnce: 'Počítat každé hlášení jednou', dupMulti: 'Jen případy ve více archivech', dupHidden: 'Jen záznamy, které se při počítání jednou skryjí',
+            dupLabel: 'Duplicitní záznamy:', dupAll: 'Zobrazit všechny záznamy včetně duplicit', dupOnce: 'Počítat každé hlášení jednou (výchozí)', dupMulti: 'Jen případy ve více archivech', dupHidden: 'Jen záznamy, které se při počítání jednou skryjí',
             dupRun: 'Audit duplicit', rtStatusDups: 'Hledám duplicitní záznamy…',
             infoLabel: 'Úplnost údajů:', info2: 'Aspoň 2 z 5', info3: 'Aspoň 3 z 5', info4: 'Aspoň 4 z 5', info5: 'Všech 5',
             featLabel: 'Znaky v popisu:', featAny: 'Aspoň jeden znak', featTwo: 'Aspoň dva znaky', featRun: 'Přehled úplnosti a znaků',
@@ -402,7 +403,7 @@
             srcQuake: function (d) { return 'Earthquakes: <a href="https://earthquake.usgs.gov/earthquakes/search/" target="_blank" rel="noopener">USGS catalogue (ComCat)</a>, public domain, since 1960. As of ' + d + '.'; },
             // --- record quality, duplicates, waves ---
             rtSecQuality: 'Record quality and duplicates',
-            dupLabel: 'Duplicate records:', dupAll: 'Show all records', dupOnce: 'Count each report once', dupMulti: 'Only cases found in several archives', dupHidden: 'Only records hidden when counting once',
+            dupLabel: 'Duplicate records:', dupAll: 'Show all records including duplicates', dupOnce: 'Count each report once (default)', dupMulti: 'Only cases found in several archives', dupHidden: 'Only records hidden when counting once',
             dupRun: 'Duplicate audit', rtStatusDups: 'Looking for duplicate records…',
             infoLabel: 'Completeness of data:', info2: 'At least 2 of 5', info3: 'At least 3 of 5', info4: 'At least 4 of 5', info5: 'All 5',
             featLabel: 'Features in the description:', featAny: 'At least one feature', featTwo: 'At least two features', featRun: 'Overview of completeness and features',
@@ -489,7 +490,7 @@
         light: null, lightBusy: null, lightFilter: 'all',
         near: {}, nearBusy: {}, nearId: 'airports', nearFilter: 'all', nearShow: false, nearGroup: null, nearRenderer: null,
         quakes: null, quakeBusy: null, quakeMag: 4.5, quakeKm: 100, quakeFilter: 'all', quakeSel: null,
-        dups: null, dupBusy: null, dupData: null, dupFilter: 'all', infoMin: 0, featFilter: 'all',
+        dups: null, dupBusy: null, dupData: null, dupFilter: DUP_DEFAULT, infoMin: 0, featFilter: 'all',
         kp: null, kpBusy: null, auroraFilter: 'all',
         waveKm: 50, waveDays: 2, waveMin: 5, waveRun: 0, waveShow: null, waveInfo: null, waveList: null
     };
@@ -805,8 +806,8 @@
     }
 
     function resetFilter() {
-        state.srcFilter = 'all'; state.explFilter = 'all'; state.sunFilter = 'all'; state.launchFilter = 'all'; state.colorBy = 'none'; state.lightFilter = 'all'; state.nearFilter = 'all'; state.quakeFilter = 'all'; state.dupFilter = 'all'; state.auroraFilter = 'all'; state.infoMin = 0; state.featFilter = 'all'; state.waveShow = null; state.waveInfo = null;
-        [['rt-src', 'all'], ['rt-expl', 'all'], ['rt-sun', 'all'], ['rt-launch', 'all'], ['rt-color', 'none'], ['rt-light', 'all'], ['rt-near-filter', 'all'], ['rt-quake-filter', 'all'], ['rt-dup', 'all'], ['rt-aurora', 'all'], ['rt-info', '0'], ['rt-feat', 'all']].forEach(function (p) { const el = $(p[0]); if (el) el.value = p[1]; });
+        state.srcFilter = 'all'; state.explFilter = 'all'; state.sunFilter = 'all'; state.launchFilter = 'all'; state.colorBy = 'none'; state.lightFilter = 'all'; state.nearFilter = 'all'; state.quakeFilter = 'all'; state.dupFilter = DUP_DEFAULT; state.auroraFilter = 'all'; state.infoMin = 0; state.featFilter = 'all'; state.waveShow = null; state.waveInfo = null;
+        [['rt-src', 'all'], ['rt-expl', 'all'], ['rt-sun', 'all'], ['rt-launch', 'all'], ['rt-color', 'none'], ['rt-light', 'all'], ['rt-near-filter', 'all'], ['rt-quake-filter', 'all'], ['rt-dup', DUP_DEFAULT], ['rt-aurora', 'all'], ['rt-info', '0'], ['rt-feat', 'all']].forEach(function (p) { const el = $(p[0]); if (el) el.value = p[1]; });
         updateLegend();
     }
 
@@ -1725,7 +1726,7 @@
     function ensureDups() {
         const all = data();
         if (!all.length) return Promise.reject(new Error('nodata'));
-        if (state.dups && state.dupData === all) return Promise.resolve(state.dups);
+        if (state.dups && state.dupData === all && state.dupN === all.length) return Promise.resolve(state.dups);
         if (state.dupBusy) return state.dupBusy;
         setStatus(t('rtStatusDups'));
         const n = all.length, ids = new Map(), names = [];
@@ -1745,10 +1746,20 @@
         const arch = inp.arch.slice();
         state.dupBusy = inWorker('dups', inp, function () { return RC.findDuplicates(inp); }).then(function (D) {
             for (let i = 0; i < n; i++) { const it = all[i]; it._dh = D.hidden[i]; it._dk = D.kind[i]; it._dn = D.nArch[i]; it._da = arch[i]; }
-            state.dups = { stats: D.stats, names: names }; state.dupData = all; state.dupBusy = null; setStatus('');
+            state.dups = { stats: D.stats, names: names }; state.dupData = all; state.dupN = n; state.dupBusy = null; setStatus('');
             return state.dups;
         }).catch(function (err) { state.dupBusy = null; setStatus(t('rtStatusErr'), true); console.warn('Badatelské nástroje: hledání duplicit selhalo:', err); throw err; });
         return state.dupBusy;
+    }
+
+    // Výchozí filtr duplicit: spočítá se hned po načtení databáze a mapa se překreslí
+    function applyDupDefault() {
+        if (state.dupFilter === 'all') return;
+        ensureDups().then(function () {
+            if (state.dupFilter === 'all') return;
+            if (root.TimelinePro && root.TimelinePro.markDirty) root.TimelinePro.markDirty();
+            redrawMap();
+        }).catch(function () { state.dupFilter = 'all'; const el = $('rt-dup'); if (el) el.value = 'all'; });
     }
 
     function runDups() {
@@ -2160,6 +2171,7 @@
         $('rt-feat').addEventListener('change', function () { state.featFilter = this.value; redrawMap(); });
         $('rt-feat-run').addEventListener('click', runFeatures);
         $('rt-wave-days').value = '2';
+        $('rt-dup').value = state.dupFilter;
         $('rt-wave-min').addEventListener('change', function () { state.waveMin = +this.value; });
         $('rt-wave-km').addEventListener('change', function () { state.waveKm = +this.value; });
         $('rt-wave-days').addEventListener('change', function () { state.waveDays = +this.value; });
@@ -2212,6 +2224,7 @@
         loadEvents();
         // Seznam zdrojů sestavit, jakmile je načtená databáze pozorování
         const timer = setInterval(function () { if (buildSourceOptions()) clearInterval(timer); }, 1500);
+        const dupTimer = setInterval(function () { if (data().length) { clearInterval(dupTimer); applyDupDefault(); } }, 300);
     }
 
     if (root.UAPLayers) root.UAPLayers.register(layer);
