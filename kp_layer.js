@@ -845,7 +845,7 @@
             '.kp-chart-box{position:relative;height:300px;}' +
             '.kp-table{border-collapse:collapse;margin:16px 0;font-size:.9em;}.kp-table th,.kp-table td{border:1px solid #ccc;padding:3px 12px;text-align:right;}.kp-table th{background:#eee;}' +
             '.kp-method{font-size:.88em;background:#fffde7;border:1px solid #f0e68c;border-radius:6px;padding:8px 12px;}.kp-method summary{cursor:pointer;font-weight:bold;}.kp-method li{margin:5px 0;}' +
-            '@media (max-width:768px){#kp-modal{padding-top:20px;}.kp-chart-box{height:240px;}#kp-modal-head{flex-wrap:wrap;}}';
+            '@media (max-width:768px){#panel-kp{left:50%;width:92%;max-width:400px;top:calc(var(--header-height,60px) + 10px);}#kp-modal{padding-top:20px;}.kp-chart-box{height:240px;}#kp-modal-head{flex-wrap:wrap;}}';
         document.head.appendChild(css);
 
         const panel = document.createElement('div');

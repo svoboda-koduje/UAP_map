@@ -14,27 +14,42 @@
 
     <link rel="icon" type="image/png" href="favicon.png">
 
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- =====================================================================
+         BEZPEČNOST
+         - Content-Security-Policy: prohlížeč smí načítat skripty, styly, data a
+           dlaždice jen z uvedených zdrojů => i kdyby se do stránky dostal cizí
+           kód (XSS), nemůže stahovat skripty odjinud ani odesílat data cizím serverům.
+         - Všechny knihovny mají pevnou verzi + kontrolní součet (integrity / SRI):
+           pokud by CDN soubor podvrhla, prohlížeč ho odmítne spustit.
+           Při aktualizaci knihovny je nutné přepočítat hash:
+           curl -sL URL | openssl dgst -sha384 -binary | openssl base64 -A
+         ===================================================================== -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com; font-src 'self' data: https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.tile.opentopomap.org https://tile.waymarkedtrails.org; connect-src 'self' https://uap-map-proxy.jarsvoboda-js.workers.dev https://nominatim.openstreetmap.org https://translate.googleapis.com https://unpkg.com; worker-src 'self' blob:; frame-src 'self' about:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="anonymous" />
+    <!-- Geocoder: dříve bez verze (= vždy nejnovější, nyní dokonce 42.0.0) - zafixováno na ověřenou 2.4.0 -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.css" integrity="sha384-gOibXC9S5JpMrpEP0ee6wCSVHjFSEuOzLLzTUmg58qM+mJ1rI8h/aY3lS9YUmo55" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
 
-    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
-    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 
-    <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
-    <script src="https://unpkg.com/compromise@14.12.0"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.js" integrity="sha384-rGCFEOuLo3qUtZTJs5enHPutiikUQ6AJroPg2rQqOhmXBPmZdvhwK2aCmkhe9gwo" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js" integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0" crossorigin="anonymous"></script>
 
-    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+    <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js" integrity="sha384-D/t0ZMqQW31H3az8ktEiNb39wyKnS82iFY52QPACM+IjKW3jDUhyIgh2PApRqJZs" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/compromise@14.12.0/builds/compromise.js" integrity="sha384-PFVP930b0IyW6PV266me1+MvbtECErSl2rST8rNORwYAvNaru8blfwKqc41Jv0us" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js" integrity="sha384-9MhbyIRcBVQiiC7FSd7T38oJNj2Zh+EfxS7/vjhBi4OOT78NlHSnzM31EZRWR1LZ" crossorigin="anonymous"></script>
+
+    <!-- Turf 7.2.0: na rozdíl od verze 6 nepoužívá eval/new Function, takže funguje s bezpečnostní politikou CSP -->
+    <script src="https://unpkg.com/@turf/turf@7.2.0/turf.min.js" integrity="sha384-ll8qH0IE3im19Dtlr1jtv5fdy+gm+0bx8T4+OYxPeJpc6PO1XLNFnyvdzaKJ78bU" crossorigin="anonymous"></script>
     <!-- OPRAVA: glify.min.js v balíčku 3.2.0 neexistuje (404), WebGL režim se proto nikdy nezapnul. Správný soubor je glify-browser.js -->
-    <script src="https://unpkg.com/leaflet.glify@3.2.0/dist/glify-browser.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://unpkg.com/leaflet.glify@3.2.0/dist/glify-browser.js" integrity="sha384-uOtOx/qwH3LRoOMmrdo1nLErK5vSpc9o36hiV5Jjflq2s6b9i7UAEg0IlJRy+WLu" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <!-- jsPDF 2.5.1 odstraněn: nikde se nepoužíval a má známé zranitelnosti (CVE-2025-29907, CVE-2025-57810) -->
 
     <style>
         /* Styl pro rychlý náhled WebGL bodu při najetí myší */
@@ -328,12 +343,13 @@
             flex-shrink: 0;
         }
         /* Pojistka pro malé displeje, aby widget nepřekážel */
+        /* (bez !important, aby šel widget i na nižších displejích přetáhnout jinam) */
         @media (max-height: 768px) {
             #ai-assistant-widget {
-                top: auto !important;
-                bottom: 80px !important; /* Nad patičkou */
-                right: 15px !important;
-                left: auto !important;
+                top: auto;
+                bottom: 80px; /* Nad patičkou */
+                right: 15px;
+                left: auto;
             }
         }
 
@@ -507,12 +523,6 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
     -webkit-tap-highlight-color: transparent; /* Odstraní šedý záblesk při kliku na Safari */
 }
 
-/* Hardwarová akcelerace pro plynulý pohyb panelů */
-.sidebar-panel {
-    will-change: transform, top, left;
-    backface-visibility: hidden;
-}
-
 }
 
         /* === PRELOADER === */
@@ -520,7 +530,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
             position: fixed;
             left: 0; top: 0;
             width: 100%; height: 100%;
-            z-index: 9999;
+            z-index: 40000;
             background-color: var(--background-dark);
             color: var(--text-light);
             display: flex;
@@ -550,28 +560,34 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
             gap: 10px;
             max-height: 80vh;
             box-sizing: border-box;
-            will-change: transform, left, top; 
-            transform: translateZ(0);
         }
         /* === VYLEPŠENÝ EFEKT ZÁŘE (GLOW) === */
+        /* OPRAVA PLYNULOSTI: záře dříve měnila i transform (scale) a z-index s !important
+           a měla "transition: all" - při tažení se proto i pozice (left/top) animovala
+           se zpožděním 0,3 s a panel se "táhl jako guma". Nyní se animuje jen stín a rámeček. */
         .panel-active-glow {
-            /* Kombinace dvou stínů pro intenzivní "neonový" efekt */
-            box-shadow: 
-                0 0 15px rgba(0, 188, 212, 0.9),  /* Vnitřní jasné jádro */
-                0 0 50px rgba(0, 188, 212, 0.6) !important; /* Vnější rozptýlená záře */
-            
-            /* Změna barvy rámečku na jasně svítivou */
-            border: 1px solid #00bcd4 !important; 
-            
-            /* Jemné zvětšení panelu (pop-up efekt) */
-            transform: scale(1.02) !important; 
-            
-            /* Zajistí, že zářící panel bude nad vším ostatním */
-            z-index: 10000 !important;
-            
-            /* Plynulý přechod */
-            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            box-shadow:
+                0 0 15px rgba(0, 188, 212, 0.9),
+                0 0 50px rgba(0, 188, 212, 0.6) !important;
+            border-color: #00bcd4 !important;
+            transition: box-shadow 0.3s ease, border-color 0.3s ease;
         }
+
+        /* === PLYNULÉ TAŽENÍ OKEN === */
+        /* Během tažení se pozice mění jen přes GPU transform, bez jakýchkoli přechodů */
+        .is-dragging {
+            transition: none !important;
+            animation: none !important;
+            will-change: transform;
+            cursor: grabbing !important;
+        }
+        body.panel-dragging,
+        body.panel-dragging * {
+            user-select: none !important;
+            -webkit-user-select: none !important;
+            cursor: grabbing !important;
+        }
+        .drag-handle { cursor: grab; touch-action: none; }
 
         .panel-close-btn {
             position: absolute;
@@ -699,10 +715,13 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
         }
 
         /* Responzivita: Na mobilu chceme panely vycentrovat */
+        /* OPRAVA: dříve zde byly left/top/transform s !important - na mobilu proto nešlo
+           panely vůbec posouvat a pravidlo [style*="left"] je navíc posouvalo napůl mimo
+           obrazovku. Výchozí vycentrování teď platí jen dokud uživatel panel neposune. */
         @media (max-width: 768px) {
-            .sidebar-panel, 
-            #news-panel, 
-            #archive-panel, 
+            .sidebar-panel,
+            #news-panel,
+            #archive-panel,
             #sources-panel,
             #panel-famous,
             #panel-time,
@@ -711,20 +730,17 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
             #panel-analysis,
             #panel-spatial,
             #panel-timeline,
-            #help-panel { 
-                left: 50% !important;
-                top: 70px !important; 
-                transform: translateX(-50%) !important; 
-                width: 92% !important; /* Širší panel na mobilu pro lepší čitelnost */
+            #help-panel {
+                left: 50%;
+                top: calc(var(--header-height, 60px) + 10px);
+                transform: translateX(-50%);
+                width: 92%; /* Širší panel na mobilu pro lepší čitelnost */
                 max-width: 400px;
-                max-height: 80vh !important; /* Aby nepřetekl přes spodní lištu prohlížeče */
-                margin: 0 !important;
-                right: auto !important;
-                bottom: auto !important;
+                max-height: 80vh; /* Aby nepřetekl přes spodní lištu prohlížeče */
+                margin: 0;
+                right: auto;
+                bottom: auto;
                 z-index: 5000;
-            }
-            .sidebar-panel[style*="left"] {
-                transform: none !important;
             }
             .panel-close-btn {
                 padding: 10px 15px;
@@ -757,7 +773,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
 #report-modal {
     display: none;
     position: fixed;
-    z-index: 6000;
+    z-index: 20000; /* nad všemi plovoucími panely (ty mají 4000-8999) */
     left: 0; top: 0;
     width: 100%; height: 100%;
     background-color: rgba(0, 0, 0, 0.85);
@@ -1071,7 +1087,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
         #chart-modal {
             display: none;
             position: fixed;
-            z-index: 9000;
+            z-index: 20000;
             left: 0; top: 0;
             width: 100%; height: 100%;
             background-color: rgba(0,0,0,0.85);
@@ -1318,7 +1334,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
     border: 2px solid var(--primary-color);
     padding: 20px 40px;
     border-radius: 12px;
-    z-index: 10000; /* Musí být nad vším */
+    z-index: 30000; /* Musí být nad vším */
     box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
     text-align: center;
     color: var(--text-light);
@@ -1448,7 +1464,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
 
             <li><button class="nav-btn" onclick="togglePanel('news-panel')" data-translate-key="menuNews">📡 Live News</button></li>
             <li><button class="nav-btn" onclick="togglePanel('archive-panel')" data-translate-key="menuResearch">🛠️ Badatelna</button></li>
-            <li><a href="analyza.html" target="_blank" class="nav-btn" style="box-sizing: border-box; font-weight: bold; margin-top: 5px;" data-translate-key="menuStudies">📚 Odborné analytické studie</a></li>
+            <li><a href="analyza.html" target="_blank" rel="noopener noreferrer" class="nav-btn" style="box-sizing: border-box; font-weight: bold; margin-top: 5px;" data-translate-key="menuStudies">📚 Odborné analytické studie</a></li>
             <li><button class="nav-btn" onclick="togglePanel('sources-panel')" data-translate-key="menuSources">🌐 Další webové zdroje</button></li>
             <li><button class="nav-btn" onclick="togglePanel('info-dropdown-bottom-left')" data-translate-key="menuInfo">ℹ️ Info o mapě</button></li>
         </ul>
@@ -1467,17 +1483,17 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
 
                 <p data-translate-key="infoP2">
                     <strong>Použité AI nástroje:</strong> Při budování a úpravách tohoto kódu byly využity AI nástroje
-                    <a href="https://copilot.microsoft.com/" target="_blank">Microsoft Copilot</a> a <a href="https://gemini.google.com/" target="_blank">Google Gemini</a>.
+                    <a href="https://copilot.microsoft.com/" target="_blank" rel="noopener noreferrer">Microsoft Copilot</a> a <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Google Gemini</a>.
                 </p>
 
                 <p data-translate-key="infoP3"><strong>Poděkování za data:</strong></p>
                 <ul>
-                    <li><a href="https://www.nuforc.org/" target="_blank">NUFORC</a></li>
-                    <li><a href="https://www.geipan.fr/" target="_blank">GEIPAN</a></li>
-                    <li><a href="https://www.cufos.org/" target="_blank">CUFOS</a></li>
-                    <li><a href="http://www.projektzare.cz/" target="_blank">Tým Záře</a></li>
-                    <li><a href="https://cs.wikipedia.org/wiki/UFO" target="_blank">Wikipedie</a></li>
-                    <li><a href="https://github.com/richgel999/uap_resources" target="_blank">Richard Geldreich</a></li>
+                    <li><a href="https://www.nuforc.org/" target="_blank" rel="noopener noreferrer">NUFORC</a></li>
+                    <li><a href="https://www.geipan.fr/" target="_blank" rel="noopener noreferrer">GEIPAN</a></li>
+                    <li><a href="https://www.cufos.org/" target="_blank" rel="noopener noreferrer">CUFOS</a></li>
+                    <li><a href="http://www.projektzare.cz/" target="_blank" rel="noopener noreferrer">Tým Záře</a></li>
+                    <li><a href="https://cs.wikipedia.org/wiki/UFO" target="_blank" rel="noopener noreferrer">Wikipedie</a></li>
+                    <li><a href="https://github.com/richgel999/uap_resources" target="_blank" rel="noopener noreferrer">Richard Geldreich</a></li>
                     <li><a href="https://kp.gfz.de/en/" target="_blank" rel="noopener">GFZ Potsdam – Kp index</a> (Matzka et al. 2021, CC BY 4.0)</li>
                 </ul>
             </div>
@@ -1694,19 +1710,19 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
         <button class="panel-close-btn" data-translate-key-aria="ariaClosePanel" onclick="togglePanel('sources-panel'); event.stopPropagation();">✕</button>
         <h3 style="color: #b0bec5; cursor: move;" data-translate-key="externalSourcesTitle">Další zdroje</h3>
         
-        <a href="https://www.ufostalker.com/?mufon=true" target="_blank" class="custom-button">
+        <a href="https://www.ufostalker.com/?mufon=true" target="_blank" rel="noopener noreferrer" class="custom-button">
             🛸 UFO Stalker (MUFON)
         </a>
         
-        <a href="https://enigmalabs.io/explore/cz" target="_blank" class="custom-button">
+        <a href="https://enigmalabs.io/explore/cz" target="_blank" rel="noopener noreferrer" class="custom-button">
             📉 Enigma Labs
         </a>
         
-        <a href="https://www.ufo-hunters.com/sightings/index" target="_blank" class="custom-button">
+        <a href="https://www.ufo-hunters.com/sightings/index" target="_blank" rel="noopener noreferrer" class="custom-button">
             🕵️ UFO Hunters
         </a>
 
-        <a href="https://nuforc.org/map/" target="_blank" class="custom-button">
+        <a href="https://nuforc.org/map/" target="_blank" rel="noopener noreferrer" class="custom-button">
             🌍 NUFORC global map
         </a>
 
@@ -1802,10 +1818,10 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
     </div>
 
     <div id="footer-bar">
-        <a href="https://www.linkedin.com/in/jaroslav-svoboda-5a71a16a/" target="_blank" class="footer-link">
-        <span data-translate-key="footerRights">&copy; Jaroslav Svoboda 2026</span></a>. <span data-translate-key="footerThanks">| Poděkování za data: </span><a href="https://www.nuforc.org/" target="_blank">NUFORC</a>, <a href="https://www.geipan.fr/" target="_blank">GEIPAN</a>, <a href="https://www.cufos.org/" target="_blank">CUFOS</a>, <a href="http://www.projektzare.cz/" target="_blank">Tým Záře</a>, <a href="https://cs.wikipedia.org/wiki/UFO" target="_blank">Wikipedie</a>&nbsp;a&nbsp;<a href="https://github.com/richgel999/uap_resources" target="_blank">Richard Geldreich</a>.
+        <a href="https://www.linkedin.com/in/jaroslav-svoboda-5a71a16a/" target="_blank" rel="noopener noreferrer" class="footer-link">
+        <span data-translate-key="footerRights">&copy; Jaroslav Svoboda 2026</span></a>. <span data-translate-key="footerThanks">| Poděkování za data: </span><a href="https://www.nuforc.org/" target="_blank" rel="noopener noreferrer">NUFORC</a>, <a href="https://www.geipan.fr/" target="_blank" rel="noopener noreferrer">GEIPAN</a>, <a href="https://www.cufos.org/" target="_blank" rel="noopener noreferrer">CUFOS</a>, <a href="http://www.projektzare.cz/" target="_blank" rel="noopener noreferrer">Tým Záře</a>, <a href="https://cs.wikipedia.org/wiki/UFO" target="_blank" rel="noopener noreferrer">Wikipedie</a>&nbsp;a&nbsp;<a href="https://github.com/richgel999/uap_resources" target="_blank" rel="noopener noreferrer">Richard Geldreich</a>.
 
-        <span data-translate-key="footerAI">| K vývoji mapy byly použity nástroje umělé inteligence: </span><a href="https://gemini.google.com/" target="_blank">Google Gemini</a> a <a href="https://copilot.microsoft.com/" target="_blank">Microsoft Copilot</a>.
+        <span data-translate-key="footerAI">| K vývoji mapy byly použity nástroje umělé inteligence: </span><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Google Gemini</a> a <a href="https://copilot.microsoft.com/" target="_blank" rel="noopener noreferrer">Microsoft Copilot</a>.
         | <a href="#" onclick="document.getElementById('terms-page').style.display='block'; return false;" data-translate-key="footerTerms" style="cursor: pointer; font-weight: bold; color: var(--primary-color);">Podmínky užití</a>
         
         <span style="opacity: 0.6; margin-left: 10px;">
@@ -2080,7 +2096,7 @@ function updateMapWithLoader(customAction = null, customText = null) {
                 footerAI: "| K vývoji byly použity nástroje umělé inteligence: ",
                 infoTitle: "Informace",
                 infoP1: "Autorem návrhu mapy a grafického loga je Jaroslav Svoboda z České republiky, tato mapa vizualizuje historická data pozorování <strong>neznámých atmosférických fenoménů (UAP) / neidentifikovaných létajících objektů (UFO)</strong> za 20. století a za první čtvrtinu 21. století. K zobrazení jsou také další dostupné historické údaje zapsané od 15. století až po současnost, najdete je v panelu <strong>Badatelna</strong>. Formáty datumů jsou MĚSÍC DEN ROK.",
-                infoP2: '<strong>Použité AI nástroje:</strong> Při budování a úpravách tohoto kódu byly využity AI nástroje <a href="https://gemini.google.com/" target="_blank">Google Gemini</a> a <a href="https://copilot.microsoft.com/" target="_blank">Microsoft Copilot</a>.',
+                infoP2: '<strong>Použité AI nástroje:</strong> Při budování a úpravách tohoto kódu byly využity AI nástroje <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Google Gemini</a> a <a href="https://copilot.microsoft.com/" target="_blank" rel="noopener noreferrer">Microsoft Copilot</a>.',
                 infoP3: "<strong>Poděkování za data:</strong>",
                 externalSourcesTitle: "Další webové zdroje",
                 filterYears: "Seznam známých případů",
@@ -2546,7 +2562,7 @@ Používáním webu UAP/UFO MAPA souhlasíte s tím, že budete vázáni těmito
                 footerAI: "| AI tools were used during development: ",
                 infoTitle: "Information",
                 infoP1: "The author of the map design and graphic logo is Jaroslav Svoboda from the Czech Republic, this map visualizes historical sighting data of <strong>Unknown Atmospheric Phenomena (UAP) / Unidentified Flying Objects (UFOs)</strong> from the 20th century and the first quarter of the 21st century. Other historical data recorded from the 15th century to the present are also available for viewing, you can find them in the <strong>Research room</strong> panel. Date formats are MONTH DAY YEAR.",
-                infoP2: '<strong>AI tools used:</strong> AI tools <a href="https://gemini.google.com/" target="_blank">Google Gemini</a> and <a href="https://copilot.microsoft.com/" target="_blank">Microsoft Copilot</a> were used in building and modifying this code.',
+                infoP2: '<strong>AI tools used:</strong> AI tools <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Google Gemini</a> and <a href="https://copilot.microsoft.com/" target="_blank" rel="noopener noreferrer">Microsoft Copilot</a> were used in building and modifying this code.',
                 infoP3: "<strong>Data Acknowledgements:</strong>",
                 externalSourcesTitle: "Other web sources",
                 filterYears: "Famous cases list",
@@ -3979,6 +3995,15 @@ function loadDataWithPapaParse() {
                     
                     Object.assign(countryNameMap, cleaningMap); // Sloučení do hlavní mapy
 
+                    // Předpřipravené vzory pro rozpoznání země z názvu města (jen jednou, ne pro každý řádek).
+                    // Delší názvy dříve, aby "new south wales" vyhrálo nad "wales".
+                    const reEscape = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    const countryNameMatchers = Object.entries(cleaningMap)
+                        // jen skutečné normalizace (vynechat "surové" kódy mapované samy na sebe, např. "down", "looking nw")
+                        .filter(([name, code]) => name.length >= 4 && /[a-zá-ž]/i.test(name) && (code !== name || name === 'china'))
+                        .sort((a, b) => b[0].length - a[0].length)
+                        .map(([name, code]) => ({ code: code, re: new RegExp('(^|[^a-zá-ž])' + reEscape(name) + '($|[^a-zá-ž])', 'i') }));
+
                     const dataRows = results.data.slice(1);
 
                     let processedData = dataRows.map(columns => {
@@ -4027,10 +4052,13 @@ function loadDataWithPapaParse() {
                             } 
                             
                             // 2. Hledáme na konci textu (pro případy "Auckland New Zealand" bez závorek)
-                            if (!extractedCountry) {
-                                 for (const [name, code] of Object.entries(cleaningMap)) {
-                                     if (lowerCity.endsWith(name) || lowerCity.includes(name)) {
-                                         extractedCountry = code;
+                            // OPRAVA: dříve se hledal i dvoupísmenný kód kdekoli v textu ("Lincoln" obsahuje
+                            // "in" => Indie, "Denver" => "de" => Německo...) a navíc se pro každý řádek
+                            // znovu procházelo ~400 názvů. Nyní jen celé názvy (min. 4 znaky) jako celá slova.
+                            if (!extractedCountry && lowerCity) {
+                                 for (let k = 0; k < countryNameMatchers.length; k++) {
+                                     if (countryNameMatchers[k].re.test(lowerCity)) {
+                                         extractedCountry = countryNameMatchers[k].code;
                                          break;
                                      }
                                  }
@@ -4225,6 +4253,7 @@ function showDatabaseFatalError(err) {
                     maxZoom: 18
                 });
                 window.famousLayerGroup = L.layerGroup().addTo(map);
+                if (typeof getLiveNewsLayer === 'function') getLiveNewsLayer(); // značky živých zpráv načtené před mapou
                 map.on('popupopen', function(e) {
                     var popup = e.popup;
                     var popupEl = popup.getElement();
@@ -4442,12 +4471,19 @@ yearMaxInput.addEventListener('input', function () {
     yearMaxLabel.innerText = this.value;
 });
 
-// 2. Přepočet mapy s loaderem po puštění (Event 'change') - ZMĚNA ZDE
+// 2. Přepočet mapy s loaderem po puštění (Event 'change')
+// OPRAVA: minimum nesmí přejet maximum (dříve pak mapa zůstala prázdná bez vysvětlení)
 yearMinInput.addEventListener('change', () => {
-    updateMapWithLoader(); 
+    if (parseInt(yearMinInput.value, 10) > parseInt(yearMaxInput.value, 10)) {
+        yearMaxInput.value = yearMinInput.value; yearMaxLabel.innerText = yearMaxInput.value;
+    }
+    updateMapWithLoader();
 });
 
 yearMaxInput.addEventListener('change', () => {
+    if (parseInt(yearMaxInput.value, 10) < parseInt(yearMinInput.value, 10)) {
+        yearMinInput.value = yearMaxInput.value; yearMinLabel.innerText = yearMinInput.value;
+    }
     updateMapWithLoader();
 });
 
@@ -4673,7 +4709,7 @@ if (commentSearchInput) {
                                 <hr>
                                 <p style="margin-bottom: 0; margin-top: 10px;">
                                     <strong style="color: var(--primary-color);">${langData.popupCaseLink}</strong>
-                                    <a href="${safeUrl(manualCase.url)}" target="_blank" style="color: #FFF; text-decoration: underline;">${escapeHtml(caseTitle)}</a>
+                                    <a href="${safeUrl(manualCase.url)}" target="_blank" rel="noopener noreferrer" style="color: #FFF; text-decoration: underline;">${escapeHtml(caseTitle)}</a>
                                 </p>`;
                             }
 
@@ -4891,7 +4927,7 @@ function updateMarkers(data, skipFilters = false) {
                         const uniqueId = `classic-${index}-${String(item.lat).replace('.','')}-${String(item.lon).replace('.','')}`;
                         const commentId = `comment-original-${uniqueId}`;
                         const translationId = `translation-output-${uniqueId}`;
-                        const safeComment = (item.comment || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                        const safeComment = escapeHtml(item.comment || '');
                         const commentText = escapeHtml(item.comment || langData.noComment);
 
                         // 3. Tlačítko archiv (pokud existuje)
@@ -4905,7 +4941,7 @@ function updateMarkers(data, skipFilters = false) {
                         if (item.dt && famousCases[item.dt.trim()]) {
                              const caseInfo = famousCases[item.dt.trim()];
                              const caseTitle = caseInfo.title[currentLanguage] || caseInfo.title['en'];
-                             extraLink = `<br><strong style="color: var(--primary-color);">${langData.popupCaseLink}</strong> <a href="${safeUrl(caseInfo.url)}" target="_blank" style="color: #FFF; text-decoration: underline;">${escapeHtml(caseTitle)}</a>`;
+                             extraLink = `<br><strong style="color: var(--primary-color);">${langData.popupCaseLink}</strong> <a href="${safeUrl(caseInfo.url)}" target="_blank" rel="noopener noreferrer" style="color: #FFF; text-decoration: underline;">${escapeHtml(caseTitle)}</a>`;
                         }
 
                         // === SESTAVENÍ POPUPU (PŮVODNÍ VZHLED) ===
@@ -4991,7 +5027,7 @@ function updateMarkers(data, skipFilters = false) {
                             const uniqueId = `gl-${String(item.lat).replace('.','')}-${String(item.lon).replace('.','')}`;
                             const commentId = `comment-original-${uniqueId}`;
                             const translationId = `translation-output-${uniqueId}`;
-                            const safeComment = (item.comment || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                            const safeComment = escapeHtml(item.comment || '');
                             const commentText = escapeHtml(item.comment || langData.noComment);
 
                             let archiveBtn = "";
@@ -5003,7 +5039,7 @@ function updateMarkers(data, skipFilters = false) {
                             if (item.dt && famousCases[item.dt.trim()]) {
                                  const caseInfo = famousCases[item.dt.trim()];
                                  const caseTitle = caseInfo.title[currentLanguage] || caseInfo.title['en'];
-                                 extraLink = `<br><strong style="color: var(--primary-color);">${langData.popupCaseLink}</strong> <a href="${safeUrl(caseInfo.url)}" target="_blank" style="color: #FFF; text-decoration: underline;">${escapeHtml(caseTitle)}</a>`;
+                                 extraLink = `<br><strong style="color: var(--primary-color);">${langData.popupCaseLink}</strong> <a href="${safeUrl(caseInfo.url)}" target="_blank" rel="noopener noreferrer" style="color: #FFF; text-decoration: underline;">${escapeHtml(caseTitle)}</a>`;
                             }
 
                             // === SESTAVENÍ POPUPU (PŮVODNÍ VZHLED) ===
@@ -5104,6 +5140,7 @@ function updateMarkers(data, skipFilters = false) {
                         mountainsGeoJSON = data;
 
                         mountainsLayer = L.geoJSON(data, {
+                            filter: f => !f.properties || !f.properties.featurecla || f.properties.featurecla === 'Range/mtn',
                             style: {
                                 color: "#ff7800",
                                 weight: 2,
@@ -5146,21 +5183,47 @@ function updateMarkers(data, skipFilters = false) {
 
             // === KOMPLETNÍ LOGIKA PROSTOROVÉ ANALÝZY V HORÁCH (Filtr + Reset + Animace) ===
 
-            // Asynchronní funkce pro filtraci (aby nezamrzlo UI okamžitě)
+            // Předpočítané obálky (bbox) horských polygonů - zrychlení testu "bod v polygonu" až o 2 řády
+            let mountainRangeIndex = null;
+            function getMountainRangeIndex() {
+                if (mountainRangeIndex) return mountainRangeIndex;
+                mountainRangeIndex = (mountainsGeoJSON && mountainsGeoJSON.features ? mountainsGeoJSON.features : [])
+                    .filter(f => f && f.geometry && (!f.properties || !f.properties.featurecla || f.properties.featurecla === 'Range/mtn'))
+                    .map(f => ({ feature: f, bbox: turf.bbox(f) })); // [minLon, minLat, maxLon, maxLat]
+                return mountainRangeIndex;
+            }
+            function isPointInMountains(point) {
+                if (point._inMtn !== undefined) return point._inMtn; // výsledek si pamatujeme u bodu
+                const idx = getMountainRangeIndex();
+                let inside = false;
+                let turfPoint = null;
+                for (let i = 0; i < idx.length; i++) {
+                    const b = idx[i].bbox;
+                    if (point.lon < b[0] || point.lon > b[2] || point.lat < b[1] || point.lat > b[3]) continue;
+                    if (!turfPoint) turfPoint = turf.point([point.lon, point.lat]);
+                    if (turf.booleanPointInPolygon(turfPoint, idx[i].feature)) { inside = true; break; }
+                }
+                point._inMtn = inside;
+                return inside;
+            }
+
+            // Asynchronní funkce pro filtraci (výpočet po dávkách, aby UI nezamrzlo)
             async function filterPointsByMountains() {
                 const resetBtn = document.getElementById('reset-mountains-filter');
                 const filterBtn = document.getElementById('filter-mountains-btn');
                 const statusEl = document.getElementById('spatial-status');
                 const loader = document.getElementById('processing-indicator');
-    const textEl = document.getElementById('processing-text');
-    if(textEl) textEl.innerText = "Analyzuji terén (Turf.js)...";
-    if(loader) loader.style.display = 'block';
+                const textEl = document.getElementById('processing-text');
+                const langData = translations[currentLanguage];
 
-                // 1. Základní kontroly
-                if (!window.currentlyFilteredData || !mountainsGeoJSON) {
-                    if(!mountainsGeoJSON) alert("Data pohoří se stále stahují (nebo nebyla načtena). Zaškrtněte prosím nejprve 'Vrstva pohoří'.");
+                // 1. Základní kontroly (OPRAVA: dříve se loader zobrazil před kontrolou a zůstal viset)
+                if (!mountainsGeoJSON) {
+                    alert(currentLanguage === 'en'
+                        ? "Mountain data is still loading (or was not loaded). Please tick 'Mountains layer' first."
+                        : "Data pohoří se stále stahují (nebo nebyla načtena). Zaškrtněte prosím nejprve 'Vrstva pohoří'.");
                     return;
                 }
+                if (!window.currentlyFilteredData) return;
 
                 // Pokud je filtr už aktivní, vypneme ho (funguje jako přepínač)
                 if (isMountainsFilterActive) {
@@ -5168,88 +5231,73 @@ function updateMarkers(data, skipFilters = false) {
                     return;
                 }
 
-                // 2. VIZUÁLNÍ ZPĚTNÁ VAZBA (Aby uživatel věděl, že se něco děje)
+                if (textEl) textEl.innerText = currentLanguage === 'en' ? "Analysing terrain (Turf.js)..." : "Analyzuji terén (Turf.js)...";
+                if (loader) loader.style.display = 'block';
                 if (statusEl) {
-                    statusEl.innerHTML = '<span class="ai-loader"></span> ⏳ Probíhá analýza terénu...';
-                    statusEl.style.color = '#ffeb3b'; // Žlutá barva
+                    statusEl.innerHTML = '<span class="ai-loader"></span> ⏳ ' + (currentLanguage === 'en' ? 'Terrain analysis in progress...' : 'Probíhá analýza terénu...');
+                    statusEl.style.color = '#ffeb3b';
                 }
-                
-                // Změníme kurzor a zamkneme tlačítko
                 document.body.style.cursor = 'wait';
                 filterBtn.disabled = true;
+                await new Promise(resolve => setTimeout(resolve, 30));
 
-                // 3. KRÁTKÁ PAUZA (Trik pro vykreslení spinneru před zásekem CPU)
-                await new Promise(resolve => setTimeout(resolve, 100));
-
-                // 4. SAMOTNÝ VÝPOČET
                 try {
+                    const source = window.currentlyFilteredData;
                     const filteredByMountains = [];
-                    const features = mountainsGeoJSON.features;
-                    
-                    // Iterace přes body (může trvat sekundy u 300k bodů)
-                    window.currentlyFilteredData.forEach(point => {
-                        const turfPoint = turf.point([point.lon, point.lat]);
-                        let isInside = false;
-                        
-                        for (const feature of features) {
-                            if (!feature.geometry) continue;
-                            
-                            // Optimalizace: Kontrola typu polygonu
-                            const type = feature.properties.featurecla;
-                            if (type && type !== 'Range/mtn') continue; 
-
-                            if (turf.booleanPointInPolygon(turfPoint, feature)) {
-                                isInside = true;
-                                break;
-                            }
+                    const CHUNK = 20000;
+                    for (let start = 0; start < source.length; start += CHUNK) {
+                        const end = Math.min(source.length, start + CHUNK);
+                        for (let i = start; i < end; i++) {
+                            if (isPointInMountains(source[i])) filteredByMountains.push(source[i]);
                         }
-                        if (isInside) {
-                            filteredByMountains.push(point);
-                        }
-                    });
+                        if (textEl) textEl.innerText = (currentLanguage === 'en' ? 'Analysing terrain... ' : 'Analyzuji terén... ') + Math.round(end / source.length * 100) + ' %';
+                        await new Promise(resolve => setTimeout(resolve, 0)); // nechat prohlížeč dýchat
+                    }
 
-                    // 5. HOTOVO - Aktualizace UI
                     isMountainsFilterActive = true;
-                    
-                    // Změna tlačítka na "Aktivní"
-                    filterBtn.style.backgroundColor = '#2a9f62'; // Zelená
-                    // Uložíme si původní text, pokud chceme, nebo rovnou změníme:
-                    filterBtn.innerHTML = `<span data-translate-key="spatialFilterActive">${translations[currentLanguage].spatialFilterActive}</span>`;
-                    
-                    if(resetBtn) resetBtn.style.display = 'block';
+                    filterBtn.style.backgroundColor = '#2a9f62';
+                    filterBtn.innerHTML = `<span data-translate-key="spatialFilterActive">${langData.spatialFilterActive}</span>`;
+                    if (resetBtn) resetBtn.style.display = 'block';
 
                     if (statusEl) {
-                        statusEl.innerHTML = `Nalezeno <strong>${filteredByMountains.length}</strong> záznamů v horách.`;
-                        statusEl.style.color = '#aaa'; // Zpět na šedou
+                        statusEl.innerHTML = currentLanguage === 'en'
+                            ? `Found <strong>${filteredByMountains.length}</strong> records in mountains.`
+                            : `Nalezeno <strong>${filteredByMountains.length}</strong> záznamů v horách.`;
+                        statusEl.style.color = '#aaa';
                     }
 
                     // Překreslit mapu pouze s body v horách (parametr true = přeskočit ostatní filtry)
                     updateMarkers(filteredByMountains, true);
+                    const infoOutput = document.getElementById('info-output');
+                    if (infoOutput) infoOutput.innerHTML = `Zobrazeno: <strong>${filteredByMountains.length}</strong> / ${allData.length}`;
 
                 } catch (error) {
-                    console.error("Chyba:", error);
+                    console.error("Chyba při filtraci v horách:", error);
+                    if (statusEl) { statusEl.innerText = (currentLanguage === 'en' ? 'Error: ' : 'Chyba: ') + error.message; statusEl.style.color = '#f44336'; }
                 } finally {
-                    if(loader) loader.style.display = 'none';
-                    // 6. ÚKLID (Vždy se provede)
+                    if (loader) loader.style.display = 'none';
                     document.body.style.cursor = 'default';
                     filterBtn.disabled = false;
                 }
             }
 
-            // === NOVÁ FUNKCE PRO RESET ===
+            // === RESET FILTRU HOR ===
             function resetSpatialFilter() {
                 isMountainsFilterActive = false;
-                
+
                 const filterBtn = document.getElementById('filter-mountains-btn');
                 const resetBtn = document.getElementById('reset-mountains-filter');
                 const statusEl = document.getElementById('spatial-status');
 
-                if(filterBtn) filterBtn.style.backgroundColor = '#795548'; // Zpět na hnědou
-                if(resetBtn) resetBtn.style.display = 'none'; // Skrýt reset tlačítko
-                if(statusEl) statusEl.innerText = ""; // Vymazat text
+                if (filterBtn) {
+                    filterBtn.style.backgroundColor = '#795548';
+                    // OPRAVA: vrátit i původní text tlačítka (dřív zůstalo "Filtr aktivní")
+                    filterBtn.innerHTML = `<span data-translate-key="spatialFilterBtn">${translations[currentLanguage].spatialFilterBtn}</span>`;
+                }
+                if(resetBtn) resetBtn.style.display = 'none';
+                if(statusEl) statusEl.innerText = "";
 
-                // Obnovit mapu s původními daty (před filtrací horami)
-                updateMarkers(allData); 
+                updateMarkers(allData);
             }
             // =========================================================================
             // === STATISTIKY A EXPORT ===
@@ -5357,14 +5405,14 @@ function updateMarkers(data, skipFilters = false) {
                     // Příprava textu
                     const archiveText = entry.description || entry.full_text || "Text nebyl nalezen.";
                     // Bezpečný text pro atribut (překladač)
-                    const safeText = archiveText.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                    const safeText = escapeHtml(archiveText);
                     const safeArchiveText = escapeHtml(archiveText);
 
                     // Tlačítko: Odkaz na původní článek (pokud existuje)
                     let linkButtonHtml = "";
                     if (entry.link) {
                         linkButtonHtml = `
-                        <a href="${safeUrl(entry.link)}" target="_blank" class="custom-button" style="display:block; text-align:center; text-decoration:none; background-color: #00bcd4; margin-top:10px; line-height: 20px;">
+                        <a href="${safeUrl(entry.link)}" target="_blank" rel="noopener noreferrer" class="custom-button" style="display:block; text-align:center; text-decoration:none; background-color: #00bcd4; margin-top:10px; line-height: 20px;">
                             ${langData.archiveLinkBtn}
                         </a>`;
                     }
@@ -5431,43 +5479,24 @@ function updateMarkers(data, skipFilters = false) {
                 }
             };
 
-            // Funkce pro fulltextové vyhledávání v JIŽ NAČTENÝCH archivech
-            document.getElementById('archive-search-input').addEventListener('input', function (e) {
-                const query = e.target.value.toLowerCase();
-                const resultsContainer = document.getElementById('archive-results');
-
-                if (query.length < 3) {
-                    resultsContainer.innerHTML = "<p style='color: #888;'>Zadejte alespoň 3 znaky pro hledání v načtených letech...</p>";
-                    return;
-                }
-
-                let html = "";
-                let found = false;
-
-                // Prohledá všechny roky, které si uživatel už "přivolal" do mapy
-                Object.values(loadedArchives).forEach(archive => {
-                    archive.events.forEach(event => {
-                        if (event.full_text.toLowerCase().includes(query) || event.location.toLowerCase().includes(query)) {
-                            found = true;
-                            html += `
-                    <div class="archive-entry" role="button" tabindex="0" onclick="openArchiveDetail('${escapeJsAttr(event.id)}', ${safeNum(archive.year)})">
-                        <strong>${escapeHtml(event.datetime)}</strong><br>
-                        <small>${escapeHtml(event.location)}</small>
-                        <p style="font-size:0.8em; margin:5px 0;">${escapeHtml(event.full_text.substring(0, 80))}...</p>
-                    </div>`;
-                        }
-                    });
-                });
-
-                resultsContainer.innerHTML = found ? html : "<p>V načtených archivech nebylo nic nalezeno.</p>";
-            });
+            // (Vyhledávání v archivu je řešeno jedním listenerem níže - dříve zde byly 3 kolidující.)
 
             function hideStatistics() {
                 document.getElementById('stats-output').style.display = 'none';
                 document.getElementById('hide-stats').style.display = 'none';
             }
 
+            // OPRAVA: dříve se při KAŽDÉM kliknutí do mapy (i při zavírání bubliny) odeslal dotaz
+            // na Nominatim a poté kód spadl na neexistující funkci runChartGeneration().
+            // Nově: klik do mapy vybere zemi pro analýzu jen tehdy, je-li otevřený panel
+            // "Analýza pro konkrétní státy" - a rovnou vykreslí graf pro tuto zemi.
+            let _mapClickBusy = false;
             function handleMapClick(e) {
+                const analysisPanel = document.getElementById('panel-analysis');
+                if (!analysisPanel || analysisPanel.style.display === 'none' || analysisPanel.style.display === '') return;
+                if (_mapClickBusy) return;
+                _mapClickBusy = true;
+
                 const lat = e.latlng.lat;
                 const lon = e.latlng.lng;
                 const statsOutput = document.getElementById('stats-output');
@@ -5477,22 +5506,26 @@ function updateMarkers(data, skipFilters = false) {
                 statsOutput.style.display = 'block';
                 document.getElementById('hide-stats').style.display = 'none';
 
-                const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=3&accept-language=${currentLanguage}`;
+                const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat.toFixed(5))}&lon=${encodeURIComponent(lon.toFixed(5))}&zoom=3&accept-language=${encodeURIComponent(currentLanguage)}`;
 
-                fetch(url)
-                    .then(response => response.json())
+                fetch(url, { referrerPolicy: 'strict-origin-when-cross-origin' })
+                    .then(response => {
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                        return response.json();
+                    })
                     .then(data => {
                         if (data && data.address && data.address.country_code) {
-                            const countryCode = data.address.country_code.toLowerCase();
+                            const countryCode = String(data.address.country_code).toLowerCase();
                             const countryName = data.address.country || countryCode;
 
                             statsOutput.innerText = langData.reverseGeocodingSuccess(countryName);
 
                             document.getElementById('hide-stats').style.display = 'block';
 
-                            document.getElementById('country-filter').value = countryName;
-
-                            runChartGeneration(countryCode, countryName);
+                            // Pro lokální (rychlý) filtr použijeme kód země, který mapa zná (cz, us, gb...)
+                            const knownCode = (typeof countryNameMap !== 'undefined' && countryNameMap[countryCode]) ? countryCode : countryName;
+                            document.getElementById('country-filter').value = knownCode;
+                            generateCountryChart();
 
                         } else {
                             statsOutput.innerText = langData.reverseGeocodingFail;
@@ -5504,7 +5537,8 @@ function updateMarkers(data, skipFilters = false) {
                         statsOutput.innerText = langData.reverseGeocodingError;
                         document.getElementById('hide-stats').style.display = 'block';
                         console.error("Chyba při volání Nominatim API:", err);
-                    });
+                    })
+                    .finally(() => { setTimeout(() => { _mapClickBusy = false; }, 1100); }); // max. 1 dotaz/s (pravidla Nominatim)
             }
             // =========================================================
             // === NOVÁ LOGIKA VYHLEDÁVÁNÍ PRO ANALÝZU (S NOMINATIM API) ===
@@ -5727,8 +5761,8 @@ async function generateCountryChart() {
 
         displayChart(Object.keys(statsByYear), Object.values(statsByYear), result.name, yMin, yMax);
 
-    } catch (err) { console.error(err); } 
-    finally { btn.disabled = false; btn.innerText = "Graf"; }
+    } catch (err) { console.error(err); }
+    finally { btn.disabled = false; btn.innerText = translations[currentLanguage].analysisBtnChart || "Graf"; }
 }
 
 async function generateGeoReport() {
@@ -5814,7 +5848,9 @@ async function generateGeoReport() {
                 const link = document.createElement('a');
 
                 const title = document.getElementById('chart-modal-title').innerText;
-                const country = title.split(':')[1].split('(')[0].trim().toLowerCase() || 'export';
+                // OPRAVA: dříve pád, pokud titulek neobsahoval dvojtečku
+                const afterColon = title.includes(':') ? title.split(':')[1] : title;
+                const country = (afterColon.split('(')[0].trim().toLowerCase().replace(/[^a-z0-9á-ž _-]/gi, '') || 'export');
 
                 const yMin = document.getElementById('year-min').value;
                 const yMax = document.getElementById('year-max').value;
@@ -5888,7 +5924,8 @@ async function exportFilteredToCSV() {
 
                     const csv = Papa.unparse(exportArray, {
                         delimiter: ";",
-                        header: true
+                        header: true,
+                        escapeFormulae: true // BEZPEČNOST: buňky začínající = + - @ se v Excelu nespustí jako vzorec
                     });
 
                     const BOM = "\uFEFF";
@@ -5897,8 +5934,9 @@ async function exportFilteredToCSV() {
                     const url = URL.createObjectURL(blob);
 
                     // Dynamický název souboru
-                    let fileNameSlug = userInput ? userInput.replace(/[^a-z0-9]/gi, '_').toLowerCase() : 'global';
-                    if (window.currentAnalysisName) fileNameSlug = window.currentAnalysisName.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+                    const slugify = str => String(str).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '').toLowerCase().slice(0, 60);
+                    let fileNameSlug = userInput ? slugify(userInput) : 'global';
+                    if (window.currentAnalysisName) fileNameSlug = slugify(window.currentAnalysisName) || fileNameSlug;
                     
                     const fileName = `uap_export_${fileNameSlug}_${dataToExport.length}.csv`;
                     
@@ -5996,12 +6034,13 @@ function renderReport(stats, locationName, rawData) {
     document.getElementById('report-date').innerText = new Date().toLocaleDateString();
 
     // 2. Obsah (HTML)
-    let html = `<p class="report-section">${langData.reportIntro(locationName, stats.minYear, stats.maxYear, stats.count)}</p>`;
+    // BEZPEČNOST: název místa může pocházet z OSM/Nominatim nebo z uživatelského vstupu => escapovat
+    let html = `<p class="report-section">${langData.reportIntro(escapeHtml(locationName), stats.minYear, stats.maxYear, stats.count)}</p>`;
     if (stats.peakYear) {
         html += `<p class="report-section">${langData.reportPeak(stats.peakYear, stats.peakCount)}</p>`;
     }
     if (stats.topShapes.length > 0) {
-        const shapeList = stats.topShapes.map(s => `<li><strong>${s[0].toUpperCase()}</strong> (${s[1]}x)</li>`).join('');
+        const shapeList = stats.topShapes.map(s => `<li><strong>${escapeHtml(s[0].toUpperCase())}</strong> (${s[1]}x)</li>`).join('');
         html += `<p>${langData.reportShapes}</p><ul>${shapeList}</ul>`;
     }
     html += `<p class="report-section">${langData.reportTime(stats.time.day, stats.time.night, stats.time.unknown)}</p>`;
@@ -6009,7 +6048,7 @@ function renderReport(stats, locationName, rawData) {
 
     // 3. Statistiky (Dlaždice)
     const nightRatio = Math.round((stats.time.night / (stats.time.day + stats.time.night || 1)) * 100);
-    const topShapeStr = stats.topShapes.length > 0 ? stats.topShapes[0][0].toUpperCase() : "N/A";
+    const topShapeStr = stats.topShapes.length > 0 ? escapeHtml(stats.topShapes[0][0].toUpperCase()) : "N/A";
 
     statGrid.innerHTML = `
         <div class="report-stat-card">
@@ -6060,7 +6099,7 @@ function renderReport(stats, locationName, rawData) {
             responsive: true,
             plugins: {
                 legend: { display: false },
-                title: { display: true, text: 'Časová osa aktivity (Timeline)' }
+                title: { display: true, text: currentLanguage === 'en' ? 'Activity timeline' : 'Časová osa aktivity (Timeline)' }
             },
             scales: { y: { beginAtZero: true } }
         }
@@ -6203,9 +6242,10 @@ if (langSwitcher) {
 
                 // F) Spuštění načítání hlavních dat
                 // Poznámka: setLanguage('cs') obvykle volá updateMarkers, ale pokud ne, zavoláme loadData:
+                // (zkráceno z 1500 ms - stahování databáze může začít hned, úvodní animace běží souběžně)
                 setTimeout(() => {
     if (typeof loadDataWithPapaParse === 'function') loadDataWithPapaParse();
-}, 1500);
+}, 200);
 
                 // --- NOVÉ OVLÁDÁNÍ ANALYTICKÉHO PANELU ---
                 
@@ -6357,7 +6397,10 @@ if (resetMtnBtn) {
                     const mtnBtn = document.getElementById('filter-mountains-btn');
                     if (mtnBtn) {
                         mtnBtn.style.backgroundColor = '#795548'; // Vracíme původní hnědou barvu
+                        mtnBtn.innerHTML = `<span data-translate-key="spatialFilterBtn">${translations[currentLanguage].spatialFilterBtn}</span>`;
                     }
+                    const mtnReset = document.getElementById('reset-mountains-filter');
+                    if (mtnReset) mtnReset.style.display = 'none';
                     // Aktualizace textu stavu
                     const spatialStatus = document.getElementById('spatial-status');
                     if (spatialStatus) spatialStatus.innerText = "";
@@ -6387,7 +6430,8 @@ if (resetMtnBtn) {
             try {
                 const stored = localStorage.getItem(ARCHIVE_STORAGE_KEY);
                 if (stored) {
-                    newsArchive = JSON.parse(stored);
+                    const parsed = JSON.parse(stored);
+                    newsArchive = Array.isArray(parsed) ? parsed : [];
                 }
             } catch (e) {
                 console.error("Chyba při načítání archivu:", e);
@@ -6425,7 +6469,11 @@ if (resetMtnBtn) {
                     newsArchive.push(newRecord);
 
                     // 3. Uložení (v budoucnu zde bude volání Electron fs.writeFile)
-                    localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(newsArchive));
+                    try {
+                        localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(newsArchive));
+                    } catch (e) {
+                        console.warn("Archiv zpráv se nepodařilo uložit (plné úložiště prohlížeče?)", e);
+                    }
 
                     console.log("Zpráva archivována:", newRecord.title);
                     updateArchiveUI();
@@ -6474,21 +6522,13 @@ if (resetMtnBtn) {
                     downloadAnchorNode.setAttribute("download", fileName);
 
                     // Přidání do DOM, kliknutí a okamžité odstranění
+                    // (OPRAVA: dříve se soubor stahoval dvakrát - duplicitní blok kódu odstraněn)
                     document.body.appendChild(downloadAnchorNode);
                     downloadAnchorNode.click();
                     document.body.removeChild(downloadAnchorNode);
 
-                    // Dynamický název souboru s datem pro lepší přehlednost
-                    const dateStr = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-                    downloadAnchorNode.setAttribute("download", `uap_news_archive_${dateStr}.json`);
-
-                    // Přidání do DOM, kliknutí a okamžité odstranění
-                    document.body.appendChild(downloadAnchorNode);
-                    downloadAnchorNode.click();
-                    document.body.removeChild(downloadAnchorNode);
-
-                    // 6. Uvolnění paměti (důležité pro SPA aplikace)
-                    URL.revokeObjectURL(url);
+                    // 6. Uvolnění paměti (s odkladem - některé prohlížeče stahují asynchronně)
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
                 } catch (err) {
                     console.error("Chyba při ukládání archivu:", err);
@@ -6507,6 +6547,48 @@ if (resetMtnBtn) {
             // Globální úložiště pro spárování ID zprávy a Marker objektu
            // Globální úložiště pro spárování ID zprávy a Marker objektu
 let liveDataMarkersMap = {};
+let liveNewsLayer = null;
+// Vrstva pro značky živých zpráv - vznikne hned, na mapu se připojí, jakmile mapa existuje
+function getLiveNewsLayer() {
+    if (!liveNewsLayer) liveNewsLayer = L.layerGroup();
+    if (typeof map !== 'undefined' && map && !map.hasLayer(liveNewsLayer)) liveNewsLayer.addTo(map);
+    return liveNewsLayer;
+}
+
+// === ROZPOZNÁNÍ MÍSTA V TITULKU ZPRÁVY ===
+// OPRAVA: dřívější heuristika brala první slovo s velkým písmenem, takže např. "Trump's" skončilo
+// na Filipínách a "Reveal" v Ománu. Nově: 1) odříznout název média za " - ", 2) zkusit NLP
+// knihovnu compromise (rozpoznání míst), 3) teprve pak heuristiku s rozšířeným seznamem
+// vyloučených slov a bez přivlastňovacích tvarů ('s).
+const NEWS_LOCATION_STOPWORDS = new Set(["ufo", "ufos", "uap", "uaps", "alien", "aliens", "sighting", "sightings", "video", "footage", "photo", "report", "reports", "witness", "mystery", "light", "lights", "sky", "night", "day", "object", "objects", "craft", "recording", "being", "this", "that", "there", "here", "what", "when", "why", "how", "who", "experts", "expert", "study", "shows", "rocket", "fuel", "clearest", "something", "scary", "during", "above", "below", "near", "over", "from", "with", "about", "calling", "new", "more", "abducted", "taken", "says", "claims", "bizarre", "strange", "files", "file", "revealed", "reveal", "reveals", "woman", "man", "captured", "watch", "look", "real", "fake", "viral", "spark", "residents", "police", "news", "breaking", "after", "before", "possible", "likely", "unidentified", "latest", "update", "warns", "history", "truth", "image", "shape", "the", "a", "an", "and", "but", "for", "are", "were", "been", "trump", "biden", "obama", "musk", "pentagon", "congress", "senate", "house", "nasa", "fbi", "cia", "aaro", "government", "military", "navy", "army", "air", "force", "declassified", "dump", "secret", "official", "officials", "president", "former", "pilot", "pilots", "drone", "drones", "orb", "orbs", "his", "her", "their", "our", "your", "its", "my", "inside", "exclusive", "opinion", "analysis", "podcast", "episode", "substack", "youtube", "reddit", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]);
+function extractNewsLocation(title) {
+    let text = String(title || '');
+    const dash = text.lastIndexOf(' - ');
+    if (dash > 10) text = text.slice(0, dash); // odříznout název média
+    text = text.replace(/[\u2018\u2019]/g, "'").replace(/'s\b/g, '');
+    const clean = w => w.replace(/[?!.,:;"()\[\]]/g, '').trim();
+    const ok = w => w.length > 2 && !NEWS_LOCATION_STOPWORDS.has(w.toLowerCase());
+
+    // 1) NLP rozpoznání míst (compromise je na stránce již načtený)
+    try {
+        if (typeof nlp === 'function') {
+            const places = nlp(text).places().out('array').map(clean).filter(p => p && p.split(/\s+/).every(ok));
+            if (places.length) return places[0];
+        }
+    } catch (e) { /* NLP je jen bonus */ }
+
+    // 2) Heuristika: první dvojice slov s velkým písmenem (mimo první slovo titulku)
+    const words = text.split(/\s+/);
+    for (let j = 1; j < words.length; j++) {
+        const w = clean(words[j]);
+        if (!/^[A-Z]/.test(w) || !ok(w)) continue;
+        let candidate = w;
+        const next = words[j + 1] ? clean(words[j + 1]) : '';
+        if (/^[A-Z]/.test(next) && ok(next)) candidate += ' ' + next;
+        return candidate;
+    }
+    return '';
+}
 
 async function loadLiveData() {
     const statusEl = document.getElementById('info-output');
@@ -6515,6 +6597,7 @@ async function loadLiveData() {
 
     // Resetujeme úložiště markerů
     liveDataMarkersMap = {};
+    if (liveNewsLayer) liveNewsLayer.clearLayers();
 
     newsListEl.innerHTML = '<div style="padding:15px; text-align:center; color:#aaa;"><i>Navazuji spojení se zpravodajským kanálem...</i><br>⏳</div>';
 
@@ -6549,7 +6632,7 @@ async function loadLiveData() {
                         <button onclick="focusOnLiveMarker(${index})" style="background:transparent; border:1px solid #2a9f62; color:#2a9f62; border-radius:3px; cursor:pointer; padding:2px 6px; font-size:0.85em;">
                             ${translations[currentLanguage].newsShowOnMap}
                         </button>
-                        <a href="${safeUrl(item.link)}" target="_blank" style="color: #aaa; text-decoration: underline; font-size: 0.85em; padding-top:2px;">
+                        <a href="${safeUrl(item.link)}" target="_blank" rel="noopener noreferrer" style="color: #aaa; text-decoration: underline; font-size: 0.85em; padding-top:2px;">
                             ${translations[currentLanguage].newsReadArticle}
                         </a>
                     </div>
@@ -6563,30 +6646,7 @@ async function loadLiveData() {
             // === VYLEPŠENÁ SMYČKA PRO ZPRACOVÁNÍ LOKACÍ ===
             for (let i = 0; i < recentItems.length; i++) {
                 const item = recentItems[i];
-                const invalidLocations = ["ufo", "ufos", "uap", "uaps", "alien", "aliens", "sighting", "sightings", "video", "footage", "photo", "report", "witness", "mystery", "light", "sky", "night", "day", "object", "craft", "recording", "being", "this", "that", "there", "here", "what", "when", "experts", "study", "shows", "rocket", "fuel", "clearest", "something", "scary", "during", "above", "below", "near", "over", "from", "with", "about", "calling", "new", "more", "abducted", "taken", "says", "claims", "bizarre", "strange", "files", "revealed", "woman", "man", "captured", "watch", "look", "real", "fake", "viral", "spark", "residents", "police", "news", "breaking", "after", "before", "possible", "likely", "unidentified", "latest", "update", "warns", "history", "truth", "image", "shape", "the", "a", "an", "and", "but", "for", "are", "were", "been"];
-
-                let titlePart = item.title.split('-')[0].trim();
-                let allWords = titlePart.split(/\s+/);
-                let locationCandidate = "";
-
-                for (let j = 0; j < allWords.length; j++) {
-                    let cleanWord = allWords[j].replace(/[?!.,:;]/g, "");
-                    let lowerWord = cleanWord.toLowerCase();
-
-                    if (/^[A-Z]/.test(cleanWord) && !invalidLocations.includes(lowerWord) && cleanWord.length > 2) {
-                        if (j === 0 && (allWords.length > 1 && !/^[A-Z]/.test(allWords[1]))) {
-                            continue;
-                        }
-                        locationCandidate = cleanWord;
-                        if (j + 1 < allWords.length) {
-                            let nextWord = allWords[j + 1].replace(/[?!.,:;]/g, "");
-                            if (/^[A-Z]/.test(nextWord) && !invalidLocations.includes(nextWord.toLowerCase())) {
-                                locationCandidate += " " + nextWord;
-                            }
-                        }
-                        break;
-                    }
-                }
+                const locationCandidate = extractNewsLocation(item.title || "");
 
                 if (!locationCandidate || locationCandidate.length < 3) {
                     liveDataMarkersMap[i] = 'NOT_FOUND';
@@ -6608,10 +6668,6 @@ async function loadLiveData() {
                 newsStatusEl.style.color = '#2a9f62';
                 newsStatusEl.style.borderColor = '#2a9f62';
                 newsStatusEl.innerHTML = translations[currentLanguage].newsDone;
-            }
-
-            if (typeof updateMarkers === 'function' && typeof allData !== 'undefined') {
-                updateMarkers(window.currentlyFilteredData || allData);
             }
 
         } else {
@@ -6674,22 +6730,17 @@ async function loadLiveData() {
                     <h3 style="color: #ff5722; margin: 0; font-size:1.1em;">LIVE: ${escapeHtml(bestResult.display_name.split(',')[0])}</h3>
                     <hr style="border-color: #555; margin:5px 0;">
                     <div style="margin:5px 0; font-style:italic; font-size:0.9em;">"${escapeHtml(rssItem.title)}"</div>
-                    <a href="${safeUrl(rssItem.link)}" target="_blank" style="color: #00bcd4;">${translations[currentLanguage].newsPopupOpen}</a>
+                    <a href="${safeUrl(rssItem.link)}" target="_blank" rel="noopener noreferrer" style="color: #00bcd4;">${translations[currentLanguage].newsPopupOpen}</a>
                 </div>
             `;
 
                         const marker = L.marker([lat, lon], { icon: liveIcon })
                             .bindPopup(popupContent);
 
-                        // OPRAVA: Kontrola, zda mapa nebo cluster existují
-                        if (typeof markerClusterGroup !== 'undefined' && markerClusterGroup) {
-                            markerClusterGroup.addLayer(marker);
-                        } else if (typeof map !== 'undefined' && map) {
-                            marker.addTo(map);
-                        } else {
-                            // Mapa ještě není připravena, zprávu uložíme do paměti, ale nedáme na mapu
-                            console.log("Mapa zatím není inicializována, marker pro News odložen.");
-                        }
+                        // OPRAVA: živé zprávy mají vlastní vrstvu. Dříve se přidávaly do clusteru bodů,
+                        // který se při každé změně filtru maže - značky zpráv tak mizely a tlačítko
+                        // "Ukázat na mapě" pak bublinu neotevřelo.
+                        getLiveNewsLayer().addLayer(marker);
 
                         liveDataMarkersMap[index] = marker;
                         console.log(`Nalezeno: ${locationQuery} -> ${lat}, ${lon}`);
@@ -6717,17 +6768,10 @@ async function loadLiveData() {
                 const marker = liveDataMarkersMap[index];
 
                 if (marker && marker !== 'NOT_FOUND') {
-                    if (typeof markerClusterGroup !== 'undefined' && markerClusterGroup.hasLayer(marker)) {
-                        markerClusterGroup.zoomToShowLayer(marker, function () {
-                            marker.openPopup();
-                        });
-                    } else {
-                        map.flyTo(marker.getLatLng(), 10, {
-                            animate: true,
-                            duration: 1.5
-                        });
-                        marker.openPopup();
-                    }
+                    if (!map) { alert(translations[currentLanguage].alertLiveProcessing); return; }
+                    getLiveNewsLayer();
+                    map.once('moveend', () => marker.openPopup());
+                    map.flyTo(marker.getLatLng(), 10, { animate: true, duration: 1.5 });
                 } else if (marker === 'NOT_FOUND') {
                     alert(translations[currentLanguage].alertLiveNotFound);
                 } else {
@@ -6763,45 +6807,26 @@ if (resetBtn) {
             if (typeof updateArchiveUI === 'function') {
                 updateArchiveUI();
             }
-            // === JEDNOTNÝ LISTENER PRO ZAVÍRÁNÍ OKEN (KLIKNUTÍM MIMO) ===
+            // === ZAVÍRÁNÍ GRAFU KLIKNUTÍM MIMO OKNO ===
+            // (OPRAVA: dříve se zde zavíral i badatelský archiv, když uživatel klikl do jeho
+            //  prázdného okraje - panel tak nečekaně mizel pod rukama.)
             window.addEventListener('click', (event) => {
-                // Zavření grafu
                 const chartModal = document.getElementById('chart-modal');
-                if (event.target == chartModal) {
+                if (event.target === chartModal) {
                     chartModal.style.display = 'none';
                 }
-
-                // Zavření badatelského archivu (volitelné, pokud chceš, aby se zavřel kliknutím mimo)
-                const archivePanel = document.getElementById('archive-panel');
-                // Kontrolujeme, zda se nekliklo na tlačítko, které panel otevírá
-                if (event.target == archivePanel) {
-                    archivePanel.style.display = 'none';
-                }
+            });
+            // Klávesa Esc zavře graf / zprávu / podmínky užití
+            document.addEventListener('keydown', (event) => {
+                if (event.key !== 'Escape') return;
+                const chartModal = document.getElementById('chart-modal');
+                if (chartModal && chartModal.style.display === 'block') { chartModal.style.display = 'none'; return; }
+                const reportModal = document.getElementById('report-modal');
+                if (reportModal && reportModal.style.display === 'block' && typeof window.closeAndResetReport === 'function') { window.closeAndResetReport(); return; }
+                const terms = document.getElementById('terms-page');
+                if (terms && terms.style.display === 'block') terms.style.display = 'none';
             });
 
-            // === LISTENER PRO VYHLEDÁVÁNÍ V ARCHIVU ===
-            const archiveSearchInput = document.getElementById('archive-search-input');
-            if (archiveSearchInput) {
-                archiveSearchInput.addEventListener('input', function (e) {
-                    const query = e.target.value.toLowerCase();
-                    const resultsContainer = document.getElementById('archive-results');
-                    if (query.length < 3) return;
-
-                    let html = "";
-                    Object.values(loadedArchives).forEach(archive => {
-                        archive.events.forEach(event => {
-                        const textToSearch = (event.description || event.full_text || "").toLowerCase();
-                        const locationToSearch = (event.location || "").toLowerCase();
-
-                        if (textToSearch.includes(query) || locationToSearch.includes(query)) {
-                            html += `<div class="archive-entry" role="button" tabindex="0" onclick="openArchiveDetail('${escapeJsAttr(event.id)}', ${safeNum(archive.year)})">
-                                 <strong>${escapeHtml(event.date || event.datetime)}</strong>: ${escapeHtml(event.location || 'Neznámé místo')}</div>`;
-                            }
-                        });
-                    });
-                    resultsContainer.innerHTML = html || "Nic nenalezeno v načtených datech.";
-                });
-            }
 // Konec DOMContentLoaded
 // =========================================================================
             // === LOGIKA BADATELSKÉHO ARCHIVU A JSON VRSTVY ===
@@ -6901,7 +6926,7 @@ function populateArchiveYears() {
         currentArchiveData = [];
         statusText.innerText = langData.archiveNotFound; // PŘEKLAD
         statusText.style.color = "#f44336";
-        resultsContainer.innerHTML = `<p style='color: #f44336; text-align:center;'>${langData.archiveFileNotFound(year)}</p>`; // PŘEKLAD
+        resultsContainer.innerHTML = `<p style='color: #f44336; text-align:center;'>${langData.archiveFileNotFound(escapeHtml(year))}</p>`; // PŘEKLAD
         updateArchiveMap();
     }
 }
@@ -7054,14 +7079,39 @@ window.resetArchivePanel = function() {
 
             const inputArchiveSearch = document.getElementById('archive-search-input');
             if (inputArchiveSearch) {
+                let archiveSearchTimer = null;
                 inputArchiveSearch.addEventListener('input', function() {
-                    const filterText = this.value.toLowerCase();
-                    
+                    const input = this;
+                    clearTimeout(archiveSearchTimer);
+                    archiveSearchTimer = setTimeout(() => runArchiveSearch(input.value), 200); // debounce
+                });
+                const runArchiveSearch = function(rawValue) {
+                    const filterText = String(rawValue || '').toLowerCase().trim();
+                    const haystackOf = event => ((event.description || "") + " " + (event.location || "") + " " + (event.full_text || "")).toLowerCase();
+
+                    // Není načten žádný ročník -> hledat ve všech dříve otevřených ročnících (min. 3 znaky)
+                    if (currentArchiveData.length === 0) {
+                        const resultsContainer = document.getElementById('archive-results');
+                        if (filterText.length < 3) {
+                            resultsContainer.innerHTML = `<p style='color: #888;'>${currentLanguage === 'en' ? 'Type at least 3 characters to search loaded years...' : 'Zadejte alespoň 3 znaky pro hledání v načtených letech...'}</p>`;
+                            return;
+                        }
+                        let html = "";
+                        Object.values(loadedArchives).forEach(archive => {
+                            if (!archive || !Array.isArray(archive.events)) return;
+                            archive.events.forEach(event => {
+                                if (haystackOf(event).includes(filterText)) {
+                                    html += `<div class="archive-entry" role="button" tabindex="0" onclick="openArchiveDetail('${escapeJsAttr(event.id)}', ${safeNum(archive.year)})">
+                                        <strong>${escapeHtml(event.date || event.datetime)}</strong>: ${escapeHtml(event.location || (currentLanguage === 'en' ? 'Unknown place' : 'Neznámé místo'))}</div>`;
+                                }
+                            });
+                        });
+                        resultsContainer.innerHTML = html || `<p>${translations[currentLanguage].archiveNothingFound}</p>`;
+                        return;
+                    }
+
                     // Filtrování dat v paměti
-                    const filteredEvents = currentArchiveData.filter(event => {
-                        const haystack = ((event.description || "") + " " + (event.location || "") + " " + (event.full_text || "")).toLowerCase();
-                        return haystack.includes(filterText);
-                    });
+                    const filteredEvents = currentArchiveData.filter(event => haystackOf(event).includes(filterText));
 
                     // Překreslit seznam
                     renderArchiveList(filteredEvents);
@@ -7070,7 +7120,7 @@ window.resetArchivePanel = function() {
                     if (document.getElementById('chk-show-archive-on-map').checked) {
                         updateArchiveMap();
                     }
-                });
+                };
             }
             // =========================================================
             // === NOVÉ: NAČÍTÁNÍ VLASTNÍHO JSON SOUBORU (NEWS ARCHIV) ===
@@ -7081,6 +7131,12 @@ window.resetArchivePanel = function() {
                 fileInput.addEventListener('change', function(e) {
                     const file = e.target.files[0];
                     if (!file) return;
+                    // Ochrana: příliš velký soubor by zahltil prohlížeč (archivy mají jednotky MB)
+                    if (file.size > 25 * 1024 * 1024) {
+                        alert(currentLanguage === 'en' ? 'The file is too large (max. 25 MB).' : 'Soubor je příliš velký (max. 25 MB).');
+                        this.value = '';
+                        return;
+                    }
 
                     const statusText = document.getElementById('archive-status-text');
                     const resultsContainer = document.getElementById('archive-results');
@@ -7092,29 +7148,37 @@ window.resetArchivePanel = function() {
                     
                     reader.onload = function(event) {
                         try {
+                            // OPRAVA: dříve se zde četla proměnná eventsToProcess ještě před deklarací
+                            // (ReferenceError) => nahrání vlastního souboru VŽDY skončilo chybou.
                             const jsonData = JSON.parse(event.target.result);
-                            statusText.innerText = `${eventsToProcess.length} ${langData.archiveRecordsCount} (File)`;
-                            
+
                             // Detekce, zda je to pole (News format) nebo objekt {events: []} (Historický format)
                             let eventsToProcess = [];
 
                             if (Array.isArray(jsonData)) {
                                 // Je to náš "News" formát uložený z tlačítka "Uložit archiv"
                                 // Musíme ho zkonvertovat na formát, kterému rozumí renderArchiveList
-                                eventsToProcess = jsonData.map(item => ({
-                                    id: item.id || Math.random().toString(36).substr(2, 9),
-                                    datetime: item.datetime || item.pubDate, // News má pubDate nebo datetime
-                                    date: item.datetime || item.pubDate,
-                                    location: item.full_location || item.city || "Neznámá lokace",
-                                    description: item.title + (item.source ? ` (Zdroj: ${item.source})` : ""),
-                                    full_text: item.title + " " + (item.link || ""),
-                                    lat: item.lat,
-                                    lon: item.lon,
-                                    link: item.link // Uchováme odkaz navíc
+                                const str = v => (v === null || v === undefined) ? '' : String(v);
+                                eventsToProcess = jsonData.filter(item => item && typeof item === 'object').map(item => ({
+                                    id: str(item.id) || Math.random().toString(36).slice(2, 11),
+                                    datetime: str(item.datetime || item.pubDate), // News má pubDate nebo datetime
+                                    date: str(item.datetime || item.pubDate),
+                                    location: str(item.full_location || item.city) || "Neznámá lokace",
+                                    description: str(item.title) + (item.source ? ` (Zdroj: ${str(item.source)})` : ""),
+                                    full_text: str(item.title) + " " + str(item.link),
+                                    lat: Number.isFinite(parseFloat(item.lat)) ? parseFloat(item.lat) : 0,
+                                    lon: Number.isFinite(parseFloat(item.lon)) ? parseFloat(item.lon) : 0,
+                                    link: str(item.link) // Uchováme odkaz navíc (při vykreslení se kontroluje přes safeUrl)
                                 }));
                             } else if (jsonData.events && Array.isArray(jsonData.events)) {
                                 // Je to stažený historický ročník (formát { events: [...] })
-                                eventsToProcess = jsonData.events;
+                                eventsToProcess = jsonData.events.filter(ev => ev && typeof ev === 'object').map(ev => {
+                                    const lat = parseFloat(ev.lat), lon = parseFloat(ev.lon);
+                                    return Object.assign({}, ev, {
+                                        lat: Number.isFinite(lat) ? lat : 0,
+                                        lon: Number.isFinite(lon) ? lon : 0
+                                    });
+                                });
                             } else {
                                 throw new Error("Neznámý formát JSONu.");
                             }
@@ -7263,8 +7327,11 @@ window.resetArchivePanel = function() {
                     statusEl.innerHTML = `<div class="ai-loader"></div> <span style='color:#00bcd4'>Zkouším: "<b>${escapeHtml(query)}</b>"</span>`;
                     
                     try {
-                        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`;
-                        const response = await fetch(url, { headers: { 'User-Agent': 'UAP Map Student Project' } });
+                        // Přes vlastní proxy (Cloudflare Worker) jako ostatní geokódování - prohlížeč
+                        // stejně nedovolí nastavit hlavičku User-Agent, kterou Nominatim vyžaduje.
+                        const url = `${WORKER_BASE_URL}/geocode?q=${encodeURIComponent(query.slice(0, 200))}&lang=${encodeURIComponent(currentLanguage)}`;
+                        const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
                         const data = await response.json();
 
                         if (data && data.length > 0) {
@@ -7275,8 +7342,8 @@ window.resetArchivePanel = function() {
                     } catch (e) {
                         console.warn("API error loop:", e);
                     }
-                    // Pauza mezi dotazy
-                    await new Promise(r => setTimeout(r, 600));
+                    // Pauza mezi dotazy (pravidla Nominatim: max. 1 dotaz za sekundu)
+                    await new Promise(r => setTimeout(r, 1100));
                 }
 
                 // === 5. ZPRACOVÁNÍ VÝSLEDKU ===
@@ -7323,263 +7390,261 @@ window.resetArchivePanel = function() {
 
             } catch (err) {
                 console.error("AI Error:", err);
-                statusEl.innerHTML = `<span style='color:red'>Chyba: ${err.message}</span>`;
+                statusEl.innerHTML = `<span style='color:red'>Chyba: ${escapeHtml(err.message)}</span>`;
             }
         }
-       // === FINÁLNÍ OPTIMALIZOVANÁ FUNKCE DRAG & DROP (MYŠ I DOTYK) ===
-function makeElementDraggable(elementId) {
-    const elmnt = document.getElementById(elementId);
-    if (!elmnt) return;
+       // =========================================================================
+       // === PLOVOUCÍ OKNA: PLYNULÉ TAŽENÍ (Pointer Events - myš, dotyk i pero) ===
+       // =========================================================================
+       // Proč přepsáno:
+       //  - dřív se během tažení animovala i pozice (CSS "transition: all" ze záře) => zpoždění,
+       //  - pozice se měnila přes left/top (přepočet layoutu v každém snímku),
+       //  - při rychlém pohybu nad mapou se tažení "utrhlo" (chyběl pointer capture),
+       //  - na mobilu tažení blokovala CSS pravidla s !important.
+       // Nově: během tažení se panel posouvá jen GPU transformací (translate3d) jednou za snímek,
+       // po puštění se pozice zapíše do left/top a uloží (panel se příště otevře na stejném místě).
+       const PANEL_POS_KEY = 'uap_panel_positions_v1';
+       let savedPanelPositions = {};
+       try { savedPanelPositions = JSON.parse(localStorage.getItem(PANEL_POS_KEY) || '{}') || {}; } catch (e) { savedPanelPositions = {}; }
 
-    // Najdeme hlavičku panelu (H3 nebo panel-header), nebo použijeme prvek samotný
-    const header = elmnt.querySelector("h3") || elmnt.querySelector(".panel-header") || elmnt;
+       function getHeaderBottom() {
+           const h = document.getElementById('header');
+           return h ? Math.max(0, h.getBoundingClientRect().bottom) : 0;
+       }
 
-    let startX = 0, startY = 0;
-    let initialLeft = 0, initialTop = 0;
-    let rafId = null; // Zůstává zachováno z tvého kódu
+       // Omezí pozici tak, aby z okna vždy zůstal vidět úchyt (titulek) - okno nejde "ztratit".
+       function clampPanelPosition(el, left, top, handle) {
+           const w = el.offsetWidth, vw = window.innerWidth, vh = window.innerHeight;
+           const handleH = Math.min(handle && handle !== el ? handle.offsetHeight + 10 : 48, el.offsetHeight || 48);
+           const minVisibleX = Math.min(w, 120);
+           const minTop = getHeaderBottom();
+           const maxTop = Math.max(minTop, vh - handleH);
+           let minLeft = minVisibleX - w, maxLeft = vw - minVisibleX;
+           // pokud se okno vejde celé, držíme ho celé uvnitř okna prohlížeče
+           if (w <= vw) { minLeft = 0; maxLeft = vw - w; }
+           return {
+               left: Math.round(Math.min(Math.max(left, minLeft), maxLeft)),
+               top: Math.round(Math.min(Math.max(top, minTop), maxTop))
+           };
+       }
 
-    header.onmousedown = dragStart;
-    header.ontouchstart = dragStart;
+       // Převede okno na absolutní souřadnice v px (zruší centrování přes transform/right/bottom).
+       function pinPanelToPixels(el) {
+           const rect = el.getBoundingClientRect();
+           el.style.transform = 'none';
+           el.style.right = 'auto';
+           el.style.bottom = 'auto';
+           el.style.margin = '0';
+           el.style.width = rect.width + 'px';
+           el.style.left = rect.left + 'px';
+           el.style.top = rect.top + 'px';
+           return rect;
+       }
 
-    function dragStart(e) {
-        // Ignorovat interakci pro ovládací prvky (tlačítka, inputy, selecty)
-        if (e.target.closest('button') || 
-            e.target.closest('.panel-close-btn') || 
-            e.target.closest('input') || 
-            e.target.closest('select') ||
-            e.target.closest('a') ||
-            e.target.tagName === 'SUMMARY') { 
-            return; 
-        }
-        elmnt.classList.add('panel-active-glow');
-        document.body.style.cursor = 'grabbing';
+       function makeElementDraggable(elementId) {
+           const el = document.getElementById(elementId);
+           if (!el || el.dataset.dragInit === '1') return;
+           el.dataset.dragInit = '1';
 
-        const evt = e.type === 'touchstart' ? e.touches[0] : e;
+           // Úchyt = titulek okna (H3 / .panel-header); u malých widgetů celé okno
+           const handle = el.querySelector('.panel-header') || el.querySelector('h3') || el;
+           handle.classList.add('drag-handle');
 
-        // Aktivace správy Z-indexu (původní funkce)
-        if (typeof bringToFront === 'function') bringToFront(elmnt);
+           const DRAG_THRESHOLD = 4; // px - menší pohyb se bere jako obyčejné kliknutí
+           let pointerId = null, startX = 0, startY = 0, originLeft = 0, originTop = 0;
+           let dx = 0, dy = 0, moved = false, rafId = 0;
 
-        const rect = elmnt.getBoundingClientRect();
-        
-        // DŮLEŽITÉ PRO MOBILY: Pokud má panel CSS transform (středění), 
-        // převedeme ho na absolutní souřadnice, aby neuskočil.
-        const style = window.getComputedStyle(elmnt);
-        if (style.transform !== 'none') {
-            elmnt.style.transform = 'none';
-            elmnt.style.left = rect.left + "px";
-            elmnt.style.top = rect.top + "px";
-        }
+           const isInteractive = (target) => target !== handle && target.closest &&
+               target.closest('button, input, select, textarea, a, summary, label, [contenteditable="true"], .no-drag');
 
-        // Zafixování šířky a reset marginů/right/bottom pro čistý pohyb
-        elmnt.style.width = rect.width + "px";
-        elmnt.style.right = 'auto';
-        elmnt.style.bottom = 'auto';
-        elmnt.style.margin = "0";
+           const onMove = (e) => {
+               if (e.pointerId !== pointerId) return;
+               const ddx = e.clientX - startX, ddy = e.clientY - startY;
+               if (!moved) {
+                   if (Math.abs(ddx) < DRAG_THRESHOLD && Math.abs(ddy) < DRAG_THRESHOLD) return;
+                   moved = true;
+                   // Pointer capture až po překročení prahu - jinak by prohlížeč poslal "click"
+                   // na úchyt místo na vnořené tlačítko (widget AI by pak nešel otevřít).
+                   try { handle.setPointerCapture(pointerId); } catch (err) { }
+                   const rect = pinPanelToPixels(el);
+                   originLeft = rect.left; originTop = rect.top;
+                   el.classList.add('is-dragging', 'panel-active-glow');
+                   document.body.classList.add('panel-dragging');
+               }
+               e.preventDefault();
+               const p = clampPanelPosition(el, originLeft + ddx, originTop + ddy, handle);
+               dx = p.left - originLeft; dy = p.top - originTop;
+               if (!rafId) {
+                   rafId = requestAnimationFrame(() => {
+                       rafId = 0;
+                       el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+                   });
+               }
+           };
 
-        startX = evt.clientX;
-        startY = evt.clientY;
-        initialLeft = rect.left;
-        initialTop = rect.top;
+           const endDrag = (e) => {
+               if (e.pointerId !== pointerId) return;
+               window.removeEventListener('pointermove', onMove);
+               window.removeEventListener('pointerup', endDrag);
+               window.removeEventListener('pointercancel', endDrag);
+               try { handle.releasePointerCapture(pointerId); } catch (err) { }
+               pointerId = null;
+               if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+               if (!moved) return;
+               // zapsat výslednou pozici a zrušit dočasnou transformaci
+               el.style.left = (originLeft + dx) + 'px';
+               el.style.top = (originTop + dy) + 'px';
+               el.style.transform = 'none';
+               void el.offsetWidth; // zapsat polohu ještě s vypnutými přechody (jinak CSS transition "odskočí")
+               el.classList.remove('is-dragging');
+               document.body.classList.remove('panel-dragging');
+               setTimeout(() => el.classList.remove('panel-active-glow'), 250);
+               // potlačit "click", který prohlížeč pošle po puštění (jinak by se např. widget po přetažení otevřel)
+               const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+               window.addEventListener('click', swallow, { capture: true, once: true });
+               setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
+               if (window.innerWidth > 768) {
+                   savedPanelPositions[el.id] = { left: originLeft + dx, top: originTop + dy };
+                   try { localStorage.setItem(PANEL_POS_KEY, JSON.stringify(savedPanelPositions)); } catch (err) { }
+               }
+           };
 
-        if (e.type === 'touchstart') {
-            document.ontouchend = closeDragElement;
-            document.ontouchmove = onTouchMove;
-        } else {
-            document.onmouseup = closeDragElement;
-            document.onmousemove = onMouseMove;
-        }
-    }
+           handle.addEventListener('pointerdown', (e) => {
+               if (e.button !== 0 || pointerId !== null) return;      // jen levé tlačítko / první prst
+               if (handle !== el && isInteractive(e.target)) return;   // tlačítka v titulku fungují normálně
+               if (handle === el && e.target.closest('button, input, select, textarea, a')) return;
+               pointerId = e.pointerId;
+               startX = e.clientX; startY = e.clientY;
+               dx = dy = 0; moved = false;
+               bringToFront(el);
+               // pohyb sledujeme na celém okně, takže tažení nevypadne ani při rychlém švihu myší
+               window.addEventListener('pointermove', onMove, { passive: false });
+               window.addEventListener('pointerup', endDrag);
+               window.addEventListener('pointercancel', endDrag);
+           });
+           handle.addEventListener('lostpointercapture', (e) => { if (pointerId !== null && moved) endDrag(e); });
 
-    function onMouseMove(e) {
-        e.preventDefault();
-        performDrag(e.clientX, e.clientY);
-    }
+           // Dvojklik na titulek = vrátit okno na výchozí místo
+           if (handle !== el) {
+               handle.title = handle.title || ((typeof currentLanguage !== 'undefined' && currentLanguage === 'en')
+                   ? 'Drag to move · double-click to reset position'
+                   : 'Tažením přesunete · dvojklikem vrátíte na výchozí místo');
+               handle.addEventListener('dblclick', (e) => {
+                   if (isInteractive(e.target)) return;
+                   resetPanelPosition(el);
+               });
+           }
+       }
 
-    function onTouchMove(e) {
-        // preventDefault u touchmove zabrání scrollování celého webu při pohybu panelu
-        if (e.cancelable) e.preventDefault();
-        performDrag(e.touches[0].clientX, e.touches[0].clientY);
-    }
+       // Obnoví uloženou pozici (jen desktop) a pohlídá, aby okno nebylo mimo obrazovku
+       function restorePanelPosition(el) {
+           if (!el || window.innerWidth <= 768) return;
+           const pos = savedPanelPositions[el.id];
+           if (!pos) return;
+           el.style.transform = 'none';
+           el.style.right = 'auto';
+           el.style.bottom = 'auto';
+           el.style.margin = '0';
+           const p = clampPanelPosition(el, pos.left, pos.top, el.querySelector('.drag-handle'));
+           el.style.left = p.left + 'px';
+           el.style.top = p.top + 'px';
+       }
 
-    function performDrag(clientX, clientY) {
-        if (rafId) cancelAnimationFrame(rafId);
+       function resetPanelPosition(el) {
+           ['left', 'top', 'right', 'bottom', 'transform', 'margin', 'width', 'max-height'].forEach(prop => el.style.removeProperty(prop));
+           delete savedPanelPositions[el.id];
+           try { localStorage.setItem(PANEL_POS_KEY, JSON.stringify(savedPanelPositions)); } catch (err) { }
+       }
 
-        rafId = requestAnimationFrame(() => {
-            const deltaX = clientX - startX;
-            const deltaY = clientY - startY;
+       // Po změně velikosti okna prohlížeče vrátit případně "utečená" okna zpět do viditelné plochy
+       let _panelResizeTimer = null;
+       window.addEventListener('resize', () => {
+           clearTimeout(_panelResizeTimer);
+           _panelResizeTimer = setTimeout(() => {
+               document.querySelectorAll('[data-drag-init="1"]').forEach(el => {
+                   if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') return;
+                   if (getComputedStyle(el).display === 'none') return;
+                   if (!el.style.left || el.style.left.indexOf('px') === -1) return; // stále ve výchozí CSS pozici
+                   const p = clampPanelPosition(el, parseFloat(el.style.left), parseFloat(el.style.top), el.querySelector('.drag-handle'));
+                   el.style.left = p.left + 'px';
+                   el.style.top = p.top + 'px';
+               });
+           }, 150);
+       });
 
-            let newLeft = initialLeft + deltaX;
-            let newTop = initialTop + deltaY;
+       // === Z-INDEX: aktivní okno nahoru (panely se drží v pásmu 4000-8999, pod modálními okny) ===
+       let highestZ = 6000;
+       function bringToFront(element) {
+           if (!element) return;
+           const currentZ = parseInt(element.style.zIndex || 0, 10);
+           if (currentZ === highestZ) return;
+           highestZ++;
+           if (highestZ > 8900) {
+               // přečíslování, aby hodnoty nikdy nepřerostly modální okna (graf, zpráva, loader)
+               const panels = Array.from(document.querySelectorAll('[data-drag-init="1"], .sidebar-panel'))
+                   .filter(p => p !== element && p.style.zIndex)
+                   .sort((a, b) => parseInt(a.style.zIndex, 10) - parseInt(b.style.zIndex, 10));
+               highestZ = 6000;
+               panels.forEach(p => { p.style.zIndex = ++highestZ; });
+               highestZ++;
+           }
+           element.style.zIndex = highestZ;
+       }
 
-            // --- OCHRANNÉ LIMITY (Zpřísněno) ---
-            
-            // 1. Ochrana proti zajetí do MENU a MAPOVÝCH IKON (Hlavička + ovládací prvky)
-            // Header má cca 60px. Ovládání vrstev a lupa jsou pod ním.
-            // Nastavíme bezpečnou zónu 160px od vrchu.
-            const minTopLimit = 160; 
-            if (newTop < minTopLimit) newTop = minTopLimit;
-
-            // 2. Ochrana proti vyjetí do stran (zůstat v okně)
-            const maxLeft = window.innerWidth - elmnt.offsetWidth;
-            if (newLeft < 0) newLeft = 0;
-            if (newLeft > maxLeft) newLeft = maxLeft;
-
-            // 3. Ochrana proti vyjetí dolů (patička)
-            const maxTop = window.innerHeight - elmnt.offsetHeight - 40; // 40px rezerva dole
-            if (newTop > maxTop) newTop = maxTop;
-
-            elmnt.style.top = newTop + "px";
-            elmnt.style.left = newLeft + "px";
-            
-            // Důležité: Při manuálním posunu zrušíme případné centrování z CSS transform
-            elmnt.style.transform = "none";
-        });
-    }
-
-    function closeDragElement() {
-        document.onmouseup = null;
-        document.onmousemove = null;
-        document.ontouchend = null;
-        document.ontouchmove = null;
-        document.body.style.cursor = 'default';
-        
-        setTimeout(() => {
-            elmnt.classList.remove('panel-active-glow');
-        }, 200);
-        
-        if (rafId) {
-            cancelAnimationFrame(rafId);
-            rafId = null;
-        }
-    }
-}
-
-            // Pomocná funkce pro Z-Index (aby aktivní okno bylo nahoře)
-            // Udržujeme globální proměnnou pro nejvyšší index
-            let globalHighestZ = 3000; 
-
-            function bringToFront(element) {
-                globalHighestZ++;
-                element.style.zIndex = globalHighestZ;
-            }
-
-            // === INICIALIZACE DRAG & DROP PO NAČTENÍ STRÁNKY ===
-            // Přidáme to do existujícího DOMContentLoaded listeneru, nebo vytvoříme nový.
-            // Vzhledem k tomu, že kód je na konci body, spustíme to rovnou:
-            
-
-            // 3. Archiv (Badatelský archiv)
+            // === INICIALIZACE DRAG & DROP ===
             makeElementDraggable("archive-panel");
-
-            // 4. News (Nejnovější hlášení)
             makeElementDraggable("news-panel");
-
             makeElementDraggable("panel-ai");
-            
-            // 5. Graf (Chart modal) - volitelně, pokud chcete hýbat i grafem
-            // makeElementDraggable("chart-container"); // U modalu je to složitější kvůli overlayi, raději nechat.
             makeElementDraggable("sources-panel");
             makeElementDraggable("help-panel");
-            
-            // === UPRAVENÁ FUNKCE OVLÁDÁNÍ PANELŮ (S VYNUCENÝM LOADEREM) ===
+
+            // === OVLÁDÁNÍ PANELŮ (otevřít / zavřít) ===
             window.togglePanel = function(panelId) {
                 const el = document.getElementById(panelId);
                 if (!el) return;
 
-                // 1. POKUD ZAVÍRÁME (Je to rychlé, loader není třeba)
+                const nav = document.getElementById('main-nav');
+
+                // 1. ZAVÍRÁNÍ
                 if (el.style.display === 'block' || el.style.display === 'flex') {
                     el.style.display = 'none';
-                    el.classList.remove('panel-opening'); // Odstranit animační třídu
-                    
-                    // Speciální logika pro mobilní menu
-                    const nav = document.getElementById('main-nav');
-                    if (nav && window.innerWidth < 900 && panelId !== 'main-nav') {
-                        nav.classList.remove('active');
-                    }
+                    el.classList.remove('panel-opening', 'panel-active-glow');
+                    if (nav && window.innerWidth < 900 && panelId !== 'main-nav') nav.classList.remove('active');
                     return;
                 }
 
-                // 2. POKUD OTEVÍRÁME (Může být náročné -> zapneme loader)
-                const loader = document.getElementById('processing-indicator');
-                const loaderText = document.getElementById('processing-text');
-                
-                // A) Okamžitá vizuální odezva (kurzor + loader)
-                document.body.style.cursor = 'wait';
-                if (loader) {
-                    loader.style.display = 'block';
-                    if (loaderText) loaderText.innerText = "Otevírám panel..."; // Informujeme o akci
+                // 2. OTEVÍRÁNÍ (bez umělého "loaderu" - otevření panelu je okamžité)
+                if (window.innerWidth <= 768) {
+                    // Mobil: vždy začít vycentrovaně podle CSS (zrušit případný dřívější posun)
+                    ['left', 'top', 'right', 'bottom', 'transform', 'margin', 'width', 'max-height'].forEach(prop => el.style.removeProperty(prop));
+                } else {
+                    restorePanelPosition(el);
                 }
+                el.style.display = 'flex';
+                // Okno, které by po otevření přečnívalo pod spodní okraj (nízké displeje), posunout nahoru
+                if (window.innerWidth > 768) {
+                    const r = el.getBoundingClientRect();
+                    const limit = window.innerHeight - 10;
+                    if (r.bottom > limit && r.height > 0) {
+                        pinPanelToPixels(el);
+                        const newTop = Math.max(getHeaderBottom() + 5, limit - r.height);
+                        el.style.top = newTop + 'px';
+                        // pokud je okno vyšší než volná plocha, zkrátit ho (obsah se pak posouvá uvnitř)
+                        if (newTop + r.height > limit) el.style.maxHeight = Math.max(200, limit - newTop) + 'px';
+                    }
+                }
+                el.classList.remove('panel-opening');
+                void el.offsetWidth; // restart animace
+                el.classList.add('panel-opening', 'panel-active-glow');
+                setTimeout(() => {
+                    if (!el.classList.contains('is-dragging')) el.classList.remove('panel-active-glow');
+                }, 1500);
+                bringToFront(el);
 
-                // B) Trik pro prohlížeče: Double requestAnimationFrame
-                // Zaručí, že se loader skutečně fyzicky vykreslí (paint) předtím, 
-                // než začneme počítat složitý DOM layout otevíraného panelu.
-                requestAnimationFrame(() => {
-                    requestAnimationFrame(() => {
-                        try {
-                            // Zobrazit panel (Zde nastává ten náročný výpočet pro prohlížeč)
-                            el.style.display = 'flex';
-                            
-                            // Přidat animační třídu (fade in efekt)
-                            el.classList.add('panel-opening');
-                            el.classList.add('panel-active-glow');
-                            // Efekt automaticky zmizí po 1.5 sekundě (upozorní uživatele na nové okno)
-                            setTimeout(() => {
-                                // Zkontrolujeme, zda uživatel panel mezitím nezačal táhnout (aby nezhasl pod rukou)
-                                if (document.body.style.cursor !== 'grabbing') {
-                                    el.classList.remove('panel-active-glow');
-                                }
-                            }, 1500);
-                            
-                            // Zvednout panel do popředí (Z-index)
-                            if (typeof bringToFront === 'function') {
-                                bringToFront(el);
-                            }
-                        
-                            // Responzivní logika (pro mobily - centrování)
-                            if (window.innerWidth <= 768) {
-                                el.style.top = '100px';
-                                el.style.left = '50%';
-                                el.style.transform = 'translateX(-50%)';
-                                el.style.width = '95%';
-                                el.style.maxWidth = '400px';
-                                el.style.maxHeight = '80vh';
-                                el.style.margin = '0';
-                            }
-
-                            // Zavřít mobilní menu, pokud je otevřené
-                            const nav = document.getElementById('main-nav');
-                            if (nav && window.innerWidth < 900 && panelId !== 'main-nav') {
-                                nav.classList.remove('active');
-                            }
-
-                        } catch (err) {
-                            console.error("Chyba při otevírání panelu:", err);
-                        } finally {
-                            // C) DŮLEŽITÉ: Neschovávat loader okamžitě!
-                            // Dáme prohlížeči šanci vykreslit otevřený panel, 
-                            // a až zlomek sekundy poté schováme loader. Zamezíme tak pocitu "záseku".
-                            setTimeout(() => {
-                                if (loader) loader.style.display = 'none';
-                                document.body.style.cursor = 'default';
-                            }, 50); // 50ms pauza pro plynulý přechod
-                        }
-                    });
-                });
+                if (nav && window.innerWidth < 900 && panelId !== 'main-nav') nav.classList.remove('active');
             };
-            
-            window.togglePanel = togglePanel;
 
-            // === OPTIMALIZOVANÁ FUNKCE PRO Z-INDEX ===
-            let highestZ = 6000; // Globální proměnná pro sledování Z-indexu
-            
-            function bringToFront(element) {
-                // Pouze pokud element není už nahoře
-                const currentZ = parseInt(element.style.zIndex || 0);
-                if (currentZ < highestZ) {
-                    highestZ++;
-                    element.style.zIndex = highestZ;
-                }
-            }
+            window.togglePanel = togglePanel;
             // =========================================================================
             // === TIMELINE PLAYER (LOGIKA PŘEHRÁVAČE) ===
             // =========================================================================
@@ -8295,8 +8360,13 @@ async function generateGrandReport() {
     const actions = document.querySelector('.report-actions');
     
     // Zobrazení loaderu s přeloženým textem
-    updateMapWithLoader(null, t.grandReportLoading);
-    await new Promise(r => setTimeout(r, 200));
+    // (OPRAVA: dříve se volalo updateMapWithLoader(null), které zbytečně překreslilo celou mapu
+    //  a loader schovalo dřív, než byla zpráva hotová)
+    const grandLoader = document.getElementById('processing-indicator');
+    const grandLoaderText = document.getElementById('processing-text');
+    if (grandLoaderText) grandLoaderText.innerText = t.grandReportLoading;
+    if (grandLoader) grandLoader.style.display = 'block';
+    await new Promise(r => setTimeout(r, 50));
 
     // 1. Nastavení hlavičky
     titleEl.innerText = t.grandReportTitle;
@@ -8390,7 +8460,7 @@ async function generateGrandReport() {
                     <div style="display:flex; justify-content:space-between; font-size:0.9em; margin-top:5px;">
                         <span>${t.recordsCount || 'Případů'}: <strong>${filtered.length}</strong></span>
                         <span>Peak: <strong>${stats.peakYear}</strong></span>
-                        <span>${t.statTopShape || 'Tvar'}: <strong>${stats.topShapes[0]?stats.topShapes[0][0]:'-'}</strong></span>
+                        <span>${t.statTopShape || 'Tvar'}: <strong>${stats.topShapes[0] ? escapeHtml(stats.topShapes[0][0]) : '-'}</strong></span>
                     </div>
                     <div style="background:#eee; height:6px; width:100%; border-radius:3px; margin-top:5px; overflow:hidden;">
                         <div style="background:#2a9f62; height:100%; width:${barWidth}%;"></div>
@@ -8484,15 +8554,16 @@ function renderEvolutionChart() {
         };
     });
 
-    new Chart(ctx, {
+    if (window._evolutionChart) { try { window._evolutionChart.destroy(); } catch (e) { } }
+    window._evolutionChart = new Chart(ctx, {
         type: 'line',
         data: { labels: labels, datasets: datasets },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             scales: {
-                y: { beginAtZero: true, title: {display: true, text: 'Počet hlášení'} },
-                x: { title: {display: true, text: 'Dekáda'} }
+                y: { beginAtZero: true, title: {display: true, text: currentLanguage === 'en' ? 'Number of reports' : 'Počet hlášení'} },
+                x: { title: {display: true, text: currentLanguage === 'en' ? 'Decade' : 'Dekáda'} }
             }
         }
     });
@@ -8517,7 +8588,8 @@ function renderGlobalTrendChart() {
     const labels = Object.keys(globalDecades).sort();
     const dataPoints = labels.map(dec => globalDecades[dec]);
 
-    new Chart(ctx, {
+    if (window._globalTrendChart) { try { window._globalTrendChart.destroy(); } catch (e) { } }
+    window._globalTrendChart = new Chart(ctx, {
         type: 'bar',
         data: {
             labels: labels,
@@ -8741,7 +8813,7 @@ function renderGlobalTrendChart() {
         <hr class="custom-hr">
 
 <div id="ai-assistant-widget" title="Kliknutím otevřete nabídku hloubkových tematických analýz">
-    <div id="ai-btn-inner" role="button" tabindex="0" onclick="togglePanel('panel-ai')">
+    <div id="ai-btn-inner" role="button" tabindex="0" onclick="togglePanel('panel-ai')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();togglePanel('panel-ai');}">
         <i class="fas fa-brain"></i>
         <span data-translate-key="aiWidgetText">Hloubková<br>analýza</span>
     </div>
@@ -8978,7 +9050,7 @@ Odpověz česky, stručně a formou odrážek.`;
     });
 </script>
 <!-- Analytická vrstva: geomagnetická aktivita (Kp index) - viz kp_layer.js, kp_update.py, kp_data.json -->
-<script src="kp_layer.js?v=2"></script>
+<script src="kp_layer.js?v=3"></script>
 <!-- Rozšířený badatelský přehrávač (krok rok/měsíc/den, kumulace, časové podmínky vč. Kp, časová osa) -->
 <script src="timeline_pro.js?v=1"></script>
 </body>
