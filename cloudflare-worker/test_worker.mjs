@@ -307,6 +307,12 @@ function makeRequest(path, origin = 'https://svoboda-koduje.github.io', method =
     assert(other.status === 200, '21b_rate_limit_per_ip');
 }
 
+// 21c) Limit se počítá ve sdílené Cache API (ne jen v paměti jedné instance)
+{
+    const keys = [...globalThis.caches.default.store.keys()].filter(k => k.includes('/ratelimit/'));
+    assert(keys.length > 0, '21c_rate_limit_counts_stored_in_cache');
+}
+
 // 22) Rate limit přes binding RATE_LIMITER (pokud je nastavený, má přednost)
 {
     const calls = [];

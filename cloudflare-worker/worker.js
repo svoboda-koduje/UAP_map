@@ -102,12 +102,29 @@ function jsonResponse(data, origin, status = 200, extraHeaders = {}) {
 // Omezení počtu požadavků (rate limiting)
 // ----------------------------------------------------------------------------
 // 1) Pokud má Worker binding "RATE_LIMITER" (Cloudflare Rate Limiting, nastavuje
-//    se přes wrangler - viz NAVOD.md), použije se ten: počítá napříč instancemi
+//    se v souboru wrangler.toml přes nástroj wrangler), použije se ten: počítá napříč instancemi
 //    v rámci datového centra.
-// 2) Jinak se použije jednoduchý limit v paměti instance Workeru. Funguje bez
-//    jakéhokoli nastavení a spolehlivě zastaví rychlé opakované dotazy z jedné
-//    adresy; při rozložení provozu na více instancí je jen přibližný.
+// 2) Jinak se počty dotazů vedou v Cache API datového centra (sdílí ji všechny
+//    instance Workeru v daném místě, kam míří i dotazy jednoho útočníka). Funguje
+//    bez jakéhokoli nastavení; při souběžných dotazech je limit jen přibližný.
+// 3) Kdyby Cache API selhala, použije se limit v paměti instance (nejslabší).
 const memoryBuckets = new Map();
+
+async function cacheRateLimit(key, limit, windowSec, now = Date.now()) {
+    const windowMs = windowSec * 1000;
+    const windowId = Math.floor(now / windowMs);
+    const cache = caches.default;
+    const cacheKey = new Request(`https://cache.internal/ratelimit/${await sha256Hex(key)}/${windowId}`);
+    const hit = await cache.match(cacheKey);
+    const count = hit ? (parseInt(await hit.text(), 10) || 0) : 0;
+    if (count >= limit) {
+        return { success: false, retryAfter: Math.max(1, Math.ceil(((windowId + 1) * windowMs - now) / 1000)) };
+    }
+    await cache.put(cacheKey, new Response(String(count + 1), {
+        headers: { 'Cache-Control': `public, max-age=${windowSec}` },
+    }));
+    return { success: true };
+}
 
 function memoryRateLimit(key, limit, windowSec, now = Date.now()) {
     if (memoryBuckets.size > 5000) {
@@ -137,7 +154,11 @@ async function checkRateLimit(env, route, ip) {
             return { success, retryAfter: 60 };
         } catch (e) { /* při chybě bindingu použijeme záložní limit níže */ }
     }
-    return memoryRateLimit(key, cfg.limit, cfg.windowSec);
+    try {
+        return await cacheRateLimit(key, cfg.limit, cfg.windowSec);
+    } catch (e) {
+        return memoryRateLimit(key, cfg.limit, cfg.windowSec);
+    }
 }
 
 function getClientIp(request) {
