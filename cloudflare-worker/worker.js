@@ -36,11 +36,30 @@
  */
 
 // Odkud smí appka Worker volat (CORS). Přidej i vlastní doménu, pokud ji máš.
-// "null" je potřeba pro testování z lokálního souboru (file://) v prohlížeči.
+// POZOR: "null" sem nepatří - tento origin posílají i sandboxované iframy a
+// lokální soubory na libovolném počítači, takže by Worker mohl volat kdokoli.
+// Pro lokální testování použij místní server (http://127.0.0.1:PORT) a tu adresu
+// sem dočasně přidej.
 const ALLOWED_ORIGINS = [
     'https://svoboda-koduje.github.io',
-    'null',
 ];
+
+// --- Ochrana proti zneužití --------------------------------------------------
+// Maximální délka hledaného výrazu pro /geocode (appka posílá max. 200 znaků).
+const MAX_QUERY_LENGTH = 200;
+// Povolené jazyky odpovědí geokódování.
+const ALLOWED_LANGS = ['cs', 'en'];
+// Limity počtu požadavků z jedné IP adresy za časové okno (v sekundách).
+// Appka sama posílá nejvýš cca 1 geokódovací dotaz za sekundu (AI mise),
+// živé zprávy 1 dotaz za 3 s - limity mají proto dostatečnou rezervu.
+const RATE_LIMITS = {
+    geocode: { limit: 60, windowSec: 60 },
+    news:    { limit: 30, windowSec: 60 },
+    counter: { limit: 10, windowSec: 60 },
+};
+// Počítadlo: jedna IP adresa zvýší počet návštěv nejvýš jednou za tuto dobu
+// (30 minut = obvyklá definice "návštěvy"); opakovaná načtení jen vrátí stav.
+const COUNTER_DEDUP_SECONDS = 30 * 60;
 
 // Nominatim (OpenStreetMap) vyžaduje identifikaci aplikace kontaktem, viz
 // https://operations.osmfoundation.org/policies/nominatim/ - uveď svůj
@@ -51,12 +70,17 @@ const NOMINATIM_CONTACT = 'https://github.com/svoboda-koduje/UAP_map';
 const GEOCODE_CACHE_TTL = 60 * 60 * 24; // 24 hodin - lokace se nemění
 const NEWS_CACHE_TTL = 60 * 10;         // 10 minut - zprávy se aktualizují průběžně
 
+function isAllowedOrigin(origin) {
+    return !!origin && ALLOWED_ORIGINS.includes(origin);
+}
+
 function corsHeaders(origin) {
-    const allowOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+    const allowOrigin = isAllowedOrigin(origin) ? origin : ALLOWED_ORIGINS[0];
     return {
         'Access-Control-Allow-Origin': allowOrigin,
         'Access-Control-Allow-Methods': 'GET, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Max-Age': '86400',
         'Vary': 'Origin',
     };
 }
@@ -66,6 +90,8 @@ function jsonResponse(data, origin, status = 200, extraHeaders = {}) {
         status,
         headers: {
             'Content-Type': 'application/json; charset=utf-8',
+            'X-Content-Type-Options': 'nosniff',
+            'Referrer-Policy': 'no-referrer',
             ...corsHeaders(origin),
             ...extraHeaders,
         },
@@ -73,16 +99,72 @@ function jsonResponse(data, origin, status = 200, extraHeaders = {}) {
 }
 
 // ----------------------------------------------------------------------------
+// Omezení počtu požadavků (rate limiting)
+// ----------------------------------------------------------------------------
+// 1) Pokud má Worker binding "RATE_LIMITER" (Cloudflare Rate Limiting, nastavuje
+//    se přes wrangler - viz NAVOD.md), použije se ten: počítá napříč instancemi
+//    v rámci datového centra.
+// 2) Jinak se použije jednoduchý limit v paměti instance Workeru. Funguje bez
+//    jakéhokoli nastavení a spolehlivě zastaví rychlé opakované dotazy z jedné
+//    adresy; při rozložení provozu na více instancí je jen přibližný.
+const memoryBuckets = new Map();
+
+function memoryRateLimit(key, limit, windowSec, now = Date.now()) {
+    if (memoryBuckets.size > 5000) {
+        for (const [k, b] of memoryBuckets) if (b.resetAt <= now) memoryBuckets.delete(k);
+        if (memoryBuckets.size > 5000) memoryBuckets.clear();
+    }
+    let bucket = memoryBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+        bucket = { count: 0, resetAt: now + windowSec * 1000 };
+        memoryBuckets.set(key, bucket);
+    }
+    if (bucket.count >= limit) {
+        return { success: false, retryAfter: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)) };
+    }
+    bucket.count++;
+    return { success: true };
+}
+
+async function checkRateLimit(env, route, ip) {
+    const cfg = RATE_LIMITS[route];
+    if (!cfg) return { success: true };
+    const key = `${route}:${ip}`;
+    const binding = env && env.RATE_LIMITER;
+    if (binding && typeof binding.limit === 'function') {
+        try {
+            const { success } = await binding.limit({ key });
+            return { success, retryAfter: 60 };
+        } catch (e) { /* při chybě bindingu použijeme záložní limit níže */ }
+    }
+    return memoryRateLimit(key, cfg.limit, cfg.windowSec);
+}
+
+function getClientIp(request) {
+    return request.headers.get('CF-Connecting-IP') || 'unknown';
+}
+
+async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ----------------------------------------------------------------------------
 // /geocode - proxy na Nominatim, s cachováním výsledků na edge síti
 // ----------------------------------------------------------------------------
 async function handleGeocode(request, origin) {
     const url = new URL(request.url);
-    const q = url.searchParams.get('q');
-    const lang = (url.searchParams.get('lang') || 'en').slice(0, 5);
+    // odstraníme řídicí znaky a nadbytečné mezery
+    const q = (url.searchParams.get('q') || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+    const langParam = (url.searchParams.get('lang') || 'en').toLowerCase();
+    const lang = ALLOWED_LANGS.includes(langParam) ? langParam : 'en';
     const detail = url.searchParams.get('detail') === '1';
 
-    if (!q || !q.trim()) {
+    if (!q) {
         return jsonResponse({ error: 'Chybí parametr q (hledaný dotaz).' }, origin, 400);
+    }
+    if (q.length > MAX_QUERY_LENGTH) {
+        return jsonResponse({ error: `Dotaz je příliš dlouhý (max. ${MAX_QUERY_LENGTH} znaků).` }, origin, 400);
     }
 
     // Cache klíč zahrnuje dotaz i úroveň detailu, aby se nemíchaly výsledky
@@ -250,11 +332,29 @@ async function handleCounter(request, env, origin) {
     if (!env.COUNTER_KV) {
         return jsonResponse({ error: 'KV úložiště není nastavené (chybí binding COUNTER_KV).' }, origin, 500);
     }
+    const noStore = { 'Cache-Control': 'no-store' };
     try {
-        const current = parseInt((await env.COUNTER_KV.get('visits')) || '0', 10);
+        const current = parseInt((await env.COUNTER_KV.get('visits')) || '0', 10) || 0;
+
+        // Stejný návštěvník (IP adresa) se během COUNTER_DEDUP_SECONDS započítá jen
+        // jednou - opakované načítání stránky nebo skript tak počítadlo nenafoukne
+        // a nevyčerpá denní limit zápisů do KV. IP se neukládá, jen její otisk.
+        const cache = caches.default;
+        const visitorKey = new Request(`https://cache.internal/counter-seen/${await sha256Hex(getClientIp(request))}`);
+        let alreadyCounted = false;
+        try { alreadyCounted = !!(await cache.match(visitorKey)); } catch (e) { }
+        if (alreadyCounted) {
+            return jsonResponse({ count: current }, origin, 200, noStore);
+        }
+
         const next = current + 1;
         await env.COUNTER_KV.put('visits', String(next));
-        return jsonResponse({ count: next }, origin);
+        try {
+            await cache.put(visitorKey, new Response('1', {
+                headers: { 'Cache-Control': `public, max-age=${COUNTER_DEDUP_SECONDS}` },
+            }));
+        } catch (e) { /* jen optimalizace */ }
+        return jsonResponse({ count: next }, origin, 200, noStore);
     } catch (err) {
         return jsonResponse({ error: 'Počítadlo je momentálně nedostupné.' }, origin, 502);
     }
@@ -266,19 +366,39 @@ async function handleCounter(request, env, origin) {
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
-        const origin = request.headers.get('Origin') || 'null';
+        const origin = request.headers.get('Origin') || '';
 
         if (request.method === 'OPTIONS') {
-            return new Response(null, { headers: corsHeaders(origin) });
+            return new Response(null, { status: 204, headers: corsHeaders(origin) });
+        }
+        if (request.method !== 'GET' && request.method !== 'HEAD') {
+            return jsonResponse({ error: 'Metoda není povolena.' }, origin, 405, { 'Allow': 'GET, OPTIONS' });
         }
 
-        if (url.pathname === '/geocode') {
+        const route = { '/geocode': 'geocode', '/news': 'news', '/counter': 'counter' }[url.pathname];
+
+        // Geokódování a počítadlo smí volat jen stránky z ALLOWED_ORIGINS. Prohlížeč
+        // hlavičku Origin u těchto dotazů posílá vždy; dotazy bez ní (skripty, curl)
+        // nebo z cizích webů se odmítnou, aby Worker nesloužil jako veřejná proxy.
+        if ((route === 'geocode' || route === 'counter') && !isAllowedOrigin(origin)) {
+            return jsonResponse({ error: 'Přístup odepřen.' }, origin, 403);
+        }
+
+        if (route) {
+            const rl = await checkRateLimit(env, route, getClientIp(request));
+            if (!rl.success) {
+                return jsonResponse({ error: 'Příliš mnoho požadavků, zkuste to prosím za chvíli.' }, origin, 429,
+                    { 'Retry-After': String(rl.retryAfter || 60) });
+            }
+        }
+
+        if (route === 'geocode') {
             return handleGeocode(request, origin);
         }
-        if (url.pathname === '/news') {
+        if (route === 'news') {
             return handleNews(request, origin);
         }
-        if (url.pathname === '/counter') {
+        if (route === 'counter') {
             return handleCounter(request, env, origin);
         }
         if (url.pathname === '/' || url.pathname === '/health') {

@@ -108,11 +108,10 @@ class FakeKV {
 
 const worker = (await import('./worker.js')).default;
 
-function makeRequest(path, origin = 'https://svoboda-koduje.github.io', method = 'GET') {
-    return new Request(`https://worker.example.com${path}`, {
-        method,
-        headers: origin ? { Origin: origin } : {},
-    });
+function makeRequest(path, origin = 'https://svoboda-koduje.github.io', method = 'GET', ip = '198.51.100.1') {
+    const headers = { 'CF-Connecting-IP': ip };
+    if (origin) headers.Origin = origin;
+    return new Request(`https://worker.example.com${path}`, { method, headers });
 }
 
 // ===================== TESTY =====================
@@ -239,15 +238,20 @@ function makeRequest(path, origin = 'https://svoboda-koduje.github.io', method =
     newsBingOverride = null;
 }
 
-// 10) /counter - inkrementuje a persistuje přes KV
+// 10) /counter - inkrementuje a persistuje přes KV (různí návštěvníci)
 {
     const kv = new FakeKV();
-    const res1 = await worker.fetch(makeRequest('/counter'), { COUNTER_KV: kv });
+    const res1 = await worker.fetch(makeRequest('/counter', undefined, 'GET', '203.0.113.1'), { COUNTER_KV: kv });
     const body1 = await res1.json();
-    const res2 = await worker.fetch(makeRequest('/counter'), { COUNTER_KV: kv });
+    const res2 = await worker.fetch(makeRequest('/counter', undefined, 'GET', '203.0.113.2'), { COUNTER_KV: kv });
     const body2 = await res2.json();
     assert(body1.count === 1, '10a_counter_first_visit_is_1');
     assert(body2.count === 2, '10b_counter_second_visit_is_2');
+    // stejný návštěvník znovu -> nezapočítá se, jen vrátí aktuální stav
+    const res3 = await worker.fetch(makeRequest('/counter', undefined, 'GET', '203.0.113.1'), { COUNTER_KV: kv });
+    const body3 = await res3.json();
+    assert(body3.count === 2 && kv.data.get('visits') === '2', '10c_counter_same_visitor_not_counted_twice');
+    assert(res3.headers.get('Cache-Control') === 'no-store', '10d_counter_no_store');
 }
 
 // 11) /counter - chybí KV binding -> smysluplná chyba, ne pád
@@ -256,11 +260,65 @@ function makeRequest(path, origin = 'https://svoboda-koduje.github.io', method =
     assert(res.status === 500, '11a_counter_missing_kv_returns_500');
 }
 
-// 12) CORS - neschválený origin dostane fallback (první z whitelistu), ne "*"
+// 12) CORS - neschválený origin je odmítnut (403) a nedostane svůj origin ani "*"
 {
     const res = await worker.fetch(makeRequest('/geocode?q=Nevada', 'https://evil.example.com'), {});
     const allow = res.headers.get('Access-Control-Allow-Origin');
     assert(allow !== '*' && allow !== 'https://evil.example.com', '12a_cors_rejects_unlisted_origin');
+    assert(res.status === 403, '12b_unlisted_origin_forbidden');
+}
+
+// 18) Origin "null" a chybějící Origin -> geokódování i počítadlo odmítnuty
+{
+    const kv = new FakeKV();
+    const r1 = await worker.fetch(makeRequest('/geocode?q=Nevada', 'null'), {});
+    const r2 = await worker.fetch(makeRequest('/geocode?q=Nevada', ''), {});
+    const r3 = await worker.fetch(makeRequest('/counter', '', 'GET', '203.0.113.50'), { COUNTER_KV: kv });
+    assert(r1.status === 403, '18a_null_origin_forbidden');
+    assert(r1.headers.get('Access-Control-Allow-Origin') !== 'null', '18b_null_origin_not_reflected');
+    assert(r2.status === 403, '18c_missing_origin_geocode_forbidden');
+    assert(r3.status === 403 && !kv.data.has('visits'), '18d_missing_origin_counter_forbidden_no_write');
+}
+
+// 19) /geocode - příliš dlouhý dotaz -> 400, žádné volání Nominatim
+{
+    fetchCallLog = [];
+    const res = await worker.fetch(makeRequest('/geocode?q=' + 'a'.repeat(201)), {});
+    assert(res.status === 400 && fetchCallLog.length === 0, '19a_geocode_too_long_rejected');
+    const ok = await worker.fetch(makeRequest('/geocode?q=' + 'b'.repeat(200)), {});
+    assert(ok.status === 200, '19b_geocode_max_length_allowed');
+}
+
+// 20) /geocode - neznámý jazyk se nahradí 'en' (nelze podstrčit vlastní parametry)
+{
+    fetchCallLog = [];
+    await worker.fetch(makeRequest('/geocode?q=LangTest&lang=xx%26format%3Dxml'), {});
+    assert(fetchCallLog[0].url.includes('accept-language=en&') && !fetchCallLog[0].url.includes('format%3Dxml'), '20a_geocode_lang_whitelisted');
+}
+
+// 21) Rate limit - 61. dotaz za minutu z jedné IP -> 429 s Retry-After, jiná IP projde
+{
+    let last;
+    for (let i = 0; i < 61; i++) {
+        last = await worker.fetch(makeRequest('/geocode?q=Nevada', undefined, 'GET', '192.0.2.77'), {});
+    }
+    assert(last.status === 429 && Number(last.headers.get('Retry-After')) > 0, '21a_rate_limit_429');
+    const other = await worker.fetch(makeRequest('/geocode?q=Nevada', undefined, 'GET', '192.0.2.78'), {});
+    assert(other.status === 200, '21b_rate_limit_per_ip');
+}
+
+// 22) Rate limit přes binding RATE_LIMITER (pokud je nastavený, má přednost)
+{
+    const calls = [];
+    const env = { RATE_LIMITER: { limit: async (o) => { calls.push(o.key); return { success: false }; } } };
+    const res = await worker.fetch(makeRequest('/news', undefined, 'GET', '192.0.2.90'), env);
+    assert(res.status === 429 && calls[0] === 'news:192.0.2.90', '22a_rate_limit_binding_used');
+}
+
+// 23) Nepovolená metoda -> 405
+{
+    const res = await worker.fetch(makeRequest('/geocode?q=Nevada', undefined, 'POST'), {});
+    assert(res.status === 405, '23a_post_not_allowed');
 }
 
 // 13) OPTIONS (CORS preflight) - vrátí 2xx s CORS hlavičkami, žádné tělo

@@ -8,7 +8,7 @@ Po dokončení mi pošli výslednou URL adresu tvého Workeru (tvar `https://uap
 
 Otevři soubor `worker.js` (nemusíš nic umět v JS, jde jen o úpravu dvou řádků na začátku souboru) a zkontroluj:
 
-1. **`ALLOWED_ORIGINS`** (řádek cca 40) - musí obsahovat doménu, ze které tvoje appka běží. Pokud používáš GitHub Pages na výchozí adrese, nech `https://svoboda-koduje.github.io`. Pokud máš appku jinde (vlastní doménu, jinou URL), doplň ji do pole. Řádek `'null'` tam nech - je potřeba, když appku testuješ lokálně otevřením souboru v prohlížeči.
+1. **`ALLOWED_ORIGINS`** (řádek cca 40) - musí obsahovat doménu, ze které tvoje appka běží. Pokud používáš GitHub Pages na výchozí adrese, nech `https://svoboda-koduje.github.io`. Pokud máš appku jinde (vlastní doménu, jinou URL), doplň ji do pole. Origin `'null'` tam **nepatří** - posílají ho i lokální soubory a sandboxované iframy na libovolném počítači, takže by Worker mohl volat kdokoli. Pro lokální testování spusť místní server (např. `python -m http.server 8765`) a jeho adresu (`http://127.0.0.1:8765`) do pole přidej jen dočasně.
 2. **`NOMINATIM_CONTACT`** (řádek cca 47) - je tam odkaz na tvůj GitHub repozitář, což stačí. Pravidla používání Nominatim (geokódovací služby, kterou appka využívá) vyžadují, aby šlo poznat, čí je to appka - proto tam kontakt musí být.
 
 ## Krok 1: Založení účtu na Cloudflare
