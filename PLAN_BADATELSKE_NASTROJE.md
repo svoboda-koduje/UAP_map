@@ -6,6 +6,8 @@ Podklad: dokument „Návrh na rozšíření badatelských nástrojů UAP mapy�
 
 ## Stav zavedení
 
+**Panel Hloubková analýza a Nápověda jsou sjednocené s nástroji** (19. 12. 2026). Mise v panelu Hloubková analýza počítají každé hlášení jednou, hledají celá slova místo částí slov a kde to jde, používají stejné znaky jako Badatelské nástroje (`RC.featureMask`). Přibyly mise 5 Observables, Fyzické stopy, Radar/foto/video, Ve více archivech, Nejlépe popsané, Polární záře, Starty raket a Starlink, Vysvětlené případy a odkaz na Vlny hlášení. Velká zpráva používá stejné výběry jako mise (`selectMission` v `index.html`). Nápověda popisuje všechny současné nástroje v češtině i angličtině.
+
 **Fáze 5 (dokončení zbylých bodů návrhu) je hotová** (19. 12. 2026). Původní plán končil fází 4; fáze 5 doplňuje to, co z návrhu zbývalo:
 
 - Sluneční erupce (zbytek kroku 4.5): `flare_update.py` skládá seznam erupcí od třídy M5 z ročních přehledů NOAA NCEI (1975 až polovina 2017) a z denních přehledů NOAA SWPC (dál). Třídy ze starších družic jsou přepočtené na dnešní stupnici dělením 0,7. Nástroj sčítá hlášení po dnech kolem erupcí stejně jako u zemětřesení. Soubor `data/flares.json` se doplňuje měsíčně (`.github/workflows/aktualizace_erupci.yml`).

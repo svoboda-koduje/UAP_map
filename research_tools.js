@@ -29,7 +29,7 @@
     const RC = root.RC;
     if (!RC) { console.warn('Badatelské nástroje: chybí research_core.js'); return; }
 
-    const VERSION = '7';
+    const VERSION = '8';
     const DUP_DEFAULT = 'once';              // výchozí stav: každé hlášení se počítá jednou
     const COLORS = ['#257de0', '#f47230', '#00b894'];   // tři kategorické barvy (ověřené i pro barvoslepost)
     const NEUTRAL = '#9aa0a6';
@@ -2365,7 +2365,7 @@
     if (root.UAPLayers) root.UAPLayers.register(layer);
     root.RT = {
         state: state, layer: layer, ensureSun: ensureSun, ensureLaunches: ensureLaunches, ensureFlags: ensureFlags,
-        runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, ensureNear: ensureNear, runNear: runNear, ensureQuakes: ensureQuakes, runQuakes: runQuakes, ensureDups: ensureDups, runDups: runDups, ensureAurora: ensureAurora, runAurora: runAurora, ensureFlares: ensureFlares, runFlares: runFlares, playWave: playWave, runFeatures: runFeatures, runWaves: runWaves, showWave: showWave, clearWave: clearWave, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
+        runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, ensureNear: ensureNear, runNear: runNear, ensureQuakes: ensureQuakes, runQuakes: runQuakes, ensureDups: ensureDups, runDups: runDups, ensureAurora: ensureAurora, runAurora: runAurora, ensureFlares: ensureFlares, runFlares: runFlares, playWave: playWave, featOf: featOf, textOf: textOf, bitCount: bitCount, auroraOf: auroraOf, runFeatures: runFeatures, runWaves: runWaves, showWave: showWave, clearWave: clearWave, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
         eventsForTimeline: eventsForTimeline, fmt: fmt
     };
 
