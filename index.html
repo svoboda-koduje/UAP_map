@@ -539,7 +539,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
             align-items: center;
             transition: opacity 0.5s ease;
         }
-        #preloader img { width: 1000px; height: auto; }
+        #preloader video { width: 1000px; max-width: 95vw; height: auto; aspect-ratio: 16 / 9; background: #000; }
         #preloader span { margin-top: 20px; font-size: 1.1em; color: var(--primary-color); }
 
         /* === MODULÁRNÍ PANELY === */
@@ -1434,7 +1434,12 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
     <span id="processing-text" data-translate-key="processingText">Přepočítávám mapu...</span>
 </div>
     <div id="preloader">
-        <img src="intro_animation.gif" alt="Intro">
+        <!-- Úvodní animace jako video (AV1 0,6 MB / MP4 1,4 MB místo GIFu 23 MB) -->
+        <video id="intro-video" width="1280" height="720" autoplay muted playsinline preload="auto"
+               poster="intro_poster.jpg" disablepictureinpicture aria-label="Intro">
+            <source src="intro_animation.webm" type='video/webm; codecs="av01.0.04M.08"'>
+            <source src="intro_animation.mp4" type="video/mp4">
+        </video>
         <div class="ai-loader big-loader"></div>
         <span id="preloader-text" data-translate-key="preloaderText">Načítám data mapy, čekejte několik sekund... / Loading map data, please wait a few seconds...</span>
     </div>
@@ -4114,7 +4119,7 @@ function loadDataWithPapaParse() {
                     const preloader = document.getElementById('preloader');
                     if (preloader) {
                         preloader.style.opacity = '0';
-                        setTimeout(() => { preloader.style.display = 'none'; }, 500);
+                        setTimeout(() => { preloader.style.display = 'none'; const iv = document.getElementById('intro-video'); if (iv) { try { iv.pause(); } catch (e) { } } }, 500);
                     }
                 }, 50); // Timeout pro refresh UI před mapováním
             },
