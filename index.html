@@ -8527,6 +8527,8 @@ async function runResearchMission(missionType) {
     let missionTitle = "";
     let analysisNote = "";
 
+    // po dobu mise se mapa nesmí překreslit výchozím skrytím duplicit (běží krátce po načtení stránky)
+    window.missionRunning = true;
     try {
         const picked = await selectMission(missionType);
         filteredResults = picked.results || [];
@@ -8579,6 +8581,11 @@ async function runResearchMission(missionType) {
         document.body.style.cursor = 'default';
         const globalLoader = document.getElementById('processing-indicator');
         if (globalLoader) globalLoader.style.display = 'none';
+        window.missionRunning = false;
+        // mise nic nenašla nebo selhala: dožene se odložené překreslení mapy bez duplicit
+        const pendingRedraw = window.dupRedrawPending;
+        window.dupRedrawPending = false;
+        if (pendingRedraw && !window.isMissionActive && typeof updateMapWithLoader === 'function') updateMapWithLoader();
     }
 }
 
@@ -9317,7 +9324,7 @@ Odpověz česky, stručně a formou odrážek.`;
 <!-- Analytická vrstva: geomagnetická aktivita (Kp index) - viz kp_layer.js, kp_update.py, kp_data.json -->
 <script src="kp_layer.js?v=4"></script>
 <!-- Badatelské nástroje: zdroj a vysvětlení, Slunce a denní doba, starty raket a Starlink, kulturní události -->
-<script src="research_tools.js?v=8"></script>
+<script src="research_tools.js?v=9"></script>
 <!-- Rozšířený badatelský přehrávač (krok rok/měsíc/den, kumulace, časové podmínky vč. Kp, časová osa) -->
 <script src="timeline_pro.js?v=6"></script>
 </body>

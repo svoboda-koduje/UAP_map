@@ -29,7 +29,7 @@
     const RC = root.RC;
     if (!RC) { console.warn('Badatelské nástroje: chybí research_core.js'); return; }
 
-    const VERSION = '8';
+    const VERSION = '9';
     const DUP_DEFAULT = 'once';              // výchozí stav: každé hlášení se počítá jednou
     const COLORS = ['#257de0', '#f47230', '#00b894'];   // tři kategorické barvy (ověřené i pro barvoslepost)
     const NEUTRAL = '#9aa0a6';
@@ -1870,6 +1870,8 @@
         ensureDups().then(function () {
             if (state.dupFilter === 'all') return;
             if (root.TimelinePro && root.TimelinePro.markDirty) root.TimelinePro.markDirty();
+            // běží-li mise Hloubkové analýzy, mapa ukazuje její výběr; překreslí se až po zavření zprávy
+            if (root.missionRunning || root.isMissionActive) { root.dupRedrawPending = true; return; }
             redrawMap();
         }).catch(function () { state.dupFilter = 'all'; const el = $('rt-dup'); if (el) el.value = 'all'; });
     }
