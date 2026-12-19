@@ -1619,18 +1619,18 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
         <fieldset style="margin-top: 15px; border: 1px solid #444; border-radius: 4px; padding: 10px;">
             <legend style="color: #aaa; font-size: 0.85em; padding: 0 5px;">Kategorie:</legend>
             <label style="cursor: pointer; display: flex; align-items: center; margin-bottom: 5px;">
-                <input type="checkbox" id="show-cat-a" style="width: auto; margin-right: 10px; margin-top: 0;">
-                <span data-translate-key="filterCatA">Kategorie A (Vysvětlené IFO)</span>
+                <input type="checkbox" id="show-cat-a" checked style="width: auto; margin-right: 10px; margin-top: 0;">
+                <span data-translate-key="filterCatA">Kategorie A (vysvětlené v katalogu)</span>
             </label>
             <label style="cursor: pointer; display: flex; align-items: center; margin-bottom: 5px;">
                 <input type="checkbox" id="show-cat-b" checked style="width: auto; margin-right: 10px; margin-top: 0;">
-                <span data-translate-key="filterCatB">Kategorie B (Málo dat)</span>
+                <span data-translate-key="filterCatB">Kategorie B (málo údajů)</span>
             </label>
             <label style="cursor: pointer; display: flex; align-items: center; margin-bottom: 5px;">
                 <input type="checkbox" id="show-cat-c" checked style="width: auto; margin-right: 10px; margin-top: 0;">
-                <span data-translate-key="filterCatC">Kategorie C (UFO/UAP)</span>
+                <span data-translate-key="filterCatC">Kategorie C (nevysvětlené, dost údajů)</span>
             </label>
-            <label style="cursor: pointer; display: flex; align-items: center;">
+            <label style="cursor: pointer; display: none; align-items: center;">
                 <input type="checkbox" id="show-cat-unanalyzed" checked style="width: auto; margin-right: 10px; margin-top: 0;">
                 <span data-translate-key="filterCatUnanalyzed">Neanalyzováno</span>
             </label>
@@ -1844,7 +1844,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
         </span>
     </div>
     <!-- Výpočetní jádro badatelských nástrojů (rozbor polí v popisech, čas, Slunce, statistika) - viz research_core.js -->
-    <script src="research_core.js?v=3"></script>
+    <script src="research_core.js?v=4"></script>
     <script>
         // === REGISTR ANALYTICKÝCH VRSTEV ===
         // Každá vrstva (Kp index, badatelské nástroje…) se sem přihlásí a může přidat filtr,
@@ -2057,7 +2057,7 @@ function updateMapWithLoader(customAction = null, customText = null) {
                     <strong>Roční období a denní doba:</strong> Zjistěte, zda je více pozorování v létě nebo v zimě, ve dne nebo v noci.</p>
 
                     <h4>4. Panel: 🔍 Filtrování podle tvaru objektu a ve fulltextu</h4>
-                    <p>Umožňuje filtrovat pozorování podle nahlášeného tvaru objektu. Také umožňuje filtrovat pozorování dle kategorií A, B, C a Neanalyzováno, přičemž jsou A (Vysvětlené IFO), B (Málo dat), C (UFO/UAP).<br>
+                    <p>Umožňuje filtrovat pozorování podle nahlášeného tvaru objektu. Také umožňuje filtrovat pozorování podle kategorií. A jsou záznamy, u kterých zdrojový katalog uvádí vysvětlení (meteor, letadlo, balon a podobně). B jsou záznamy s málo údaji: z pěti údajů (čas, tvar, trvání, popis aspoň 60 znaků, barva nebo zvuk) mají nejvýš jeden. C jsou všechny ostatní. Kategorie se určují automaticky podle těchto pravidel, nejde o posouzení jednotlivých případů.<br>
                     <strong>Tvar (Shape) objektu:</strong> Vyberte např. "Triangle" (Trojúhelník), "Disk" (Talíř), "Light" (Světlo) a další (Tic-tac).<br>
                     <strong>Fulltext:</strong> Pole pro textové vyhledávání v popisech (komentářích) pozorování. Zkuste hledat klíčová slova jako "pilot", "nuclear", "school", "tic-tac" atd.</p>
 
@@ -2092,6 +2092,8 @@ function updateMapWithLoader(customAction = null, customText = null) {
                     <strong>Noční svícení:</strong> Každému místu se přiřadí úroveň nočního svícení z družicových dat (tma, slabé, střední, silné). Podle ní lze filtrovat a rozbor ukáže, zda z tmavších míst přichází víc hlášení, než odpovídá počtu obyvatel.<br>
                     <strong>Vzdálenost od objektů:</strong> Vyberte vrstvu (velká letiště, jaderná zařízení, vojenské prostory USA, aktivní tektonické zlomy). Objekty lze zobrazit na mapě a pozorování filtrovat podle vzdálenosti. Vzdálenostní profil porovná podíl hlášení v pásmech do 25, 50, 100 a 200 km s podílem obyvatel, kteří tam žijí, a to i uvnitř menších regionů.<br>
                     <strong>Zemětřesení:</strong> Nástroj spočítá hlášení v okruhu kolem epicentra po dnech, od 30 dnů před otřesem do 30 dnů po něm, a porovná dny kolem otřesu se vzdálenějšími dny. Pozorování lze také filtrovat podle toho, zda byla do 3 dnů od zemětřesení.<br>
+                    <strong>Kvalita záznamů a duplicity:</strong> Databáze je složená z více archivů a asi 28 % záznamů je v ní víckrát. Volba „Počítat každé hlášení jednou“ duplicitní záznamy skryje a audit ukáže jejich počty. Pozorování lze také filtrovat podle úplnosti údajů (0 až 5) a podle znaků nalezených v popisu, například radar, foto nebo video.<br>
+                    <strong>Vlny hlášení:</strong> Nástroj najde skupiny hlášení, která jsou si blízko místem i časem, seřadí je podle velikosti a porovná s obvyklým počtem hlášení v témže okruhu. Vybranou vlnu lze jedním kliknutím zobrazit na mapě.<br>
                     Souvislost v čase ani místě sama o sobě nic nedokazuje. Při mnoha testech vyjde některý „významně“ jen náhodou.</p>
 
                     <h4>8. Panel: 📡 Live News/Aktuální zprávy</h4>
@@ -2179,9 +2181,9 @@ function updateMapWithLoader(customAction = null, customText = null) {
                 filterShapeOptionAll: "-- Všechny tvary --",
                 filterSearch: "Fulltextové vyhledávání v komentářích:",
                 filterSearchPlaceholder: "Hledat např. 'Nimitz', 'triangle', 'červený'",
-                filterCatA: "Kategorie A (Vysvětlené IFO)",
-                filterCatB: "Kategorie B (Málo dat)",
-                filterCatC: "Kategorie C (UFO/UAP)",
+                filterCatA: "Kategorie A (vysvětlené v katalogu)",
+                filterCatB: "Kategorie B (málo údajů)",
+                filterCatC: "Kategorie C (nevysvětlené, dost údajů)",
                 filterCatUnanalyzed: "Neanalyzováno",
                 filterApply: "Aplikovat manuální filtry",
                 filterReset: "Resetovat filtry",
@@ -2537,7 +2539,7 @@ Používáním webu UAP/UFO MAPA souhlasíte s tím, že budete vázáni těmito
                     <br><em>Tip: Use the <strong>🔴 REC</strong> button to record the animation. Select "This Tab" for best quality.</em></p>
 
                     <h4>4. Panel: 🔍 Filtering by object shape & by fulltext in comments</h4>
-                    <p>Allows filtering sightings by the reported shape of the object. It also allows you to filter observations by categories A, B, C and Unanalyzed, where are A (Explained IFOs), B (Insufficient data), C (UFO/UAP).<br>
+                    <p>Allows filtering sightings by the reported shape of the object. It also allows you to filter sightings by category. A are records for which the source catalogue gives an explanation (meteor, aircraft, balloon and so on). B are records with little data: of five items (time, shape, duration, a description of at least 60 characters, colour or sound) they have at most one. C are all the others. The categories are assigned automatically by these rules; they are not an assessment of individual cases.<br>
                     <strong>Object shape:</strong> Filter observations by reported shape (e.g. Triangle, Disk, Cigar, Light, tic-tac etc.).<br>
                     <strong>Fulltext search:</strong> Text search field for descriptions (comments) of sightings. Try searching for keywords like "pilot", "tic-tac", "school", etc.</p>
 
@@ -2572,6 +2574,8 @@ Používáním webu UAP/UFO MAPA souhlasíte s tím, že budete vázáni těmito
                     <strong>Night lights:</strong> Each location gets a level of night lighting from satellite data (dark, weak, medium, strong). You can filter by it, and the analysis shows whether darker places send more reports than their population would give.<br>
                     <strong>Distance from objects:</strong> Choose a layer (large airports, nuclear facilities, US military areas, active tectonic faults). You can show the objects on the map and filter sightings by distance. The distance profile compares the share of reports in bands up to 25, 50, 100 and 200 km with the share of inhabitants living there, also within smaller regions.<br>
                     <strong>Earthquakes:</strong> The tool counts reports within a radius of the epicentre by day, from 30 days before the quake to 30 days after it, and compares the days around the quake with more distant days. You can also filter sightings by whether they fell within 3 days of an earthquake.<br>
+                    <strong>Record quality and duplicates:</strong> The database is put together from several archives and about 28% of the records are in it more than once. The option "Count each report once" hides the duplicate records and the audit shows their numbers. You can also filter sightings by completeness of data (0 to 5) and by features found in the description, such as radar, photo or video.<br>
+                    <strong>Waves of reports:</strong> The tool finds groups of reports that are close in both place and time, sorts them by size and compares them with the usual number of reports in the same radius. A selected wave can be shown on the map with one click.<br>
                     An association in time or place proves nothing by itself. With many tests, some will come out “significant” by chance alone.</p>
 
                     <h4>8. Panel: 📡 Live News</h4>
@@ -2659,9 +2663,9 @@ Používáním webu UAP/UFO MAPA souhlasíte s tím, že budete vázáni těmito
                 filterShapeOptionAll: "-- All shapes --",
                 filterSearch: "Full-text search in comments:",
                 filterSearchPlaceholder: "Search e.g. 'Nimitz', 'triangle', 'red'",
-                filterCatA: "Category A (Explained IFOs)",
-                filterCatB: "Category B (Insufficient data)",
-                filterCatC: "Category C (UFO/UAP)",
+                filterCatA: "Category A (explained in the catalogue)",
+                filterCatB: "Category B (little data)",
+                filterCatC: "Category C (unexplained, enough data)",
                 filterCatUnanalyzed: "Unanalyzed",
                 filterApply: "Apply Manual Filters",
                 filterReset: "Reset Filters",
@@ -4175,7 +4179,10 @@ function loadDataWithPapaParse() {
                         // Záznamy z USA a Kanady s délkou bez znaménka minus (jinak se kreslí do Asie)
                         if (window.RC) { const fixedLon = window.RC.fixLongitude(finalCountryCode, lat, lon); if (fixedLon !== null) lon = fixedLon; }
 
-                        const category_val = columns[12] ? columns[12].trim() : 'Neanalyzováno';
+                        // Úplnost údajů (0 až 5) a kategorie A/B/C: A = katalog uvádí vysvětlení, B = málo údajů, C = ostatní
+                        const hasDur = !!((columns[5] || '').trim().replace(/^0+(\.0*)?$/, '') || (columns[6] || '').trim());
+                        const info_val = window.RC ? window.RC.infoScore({ hasTime: hour !== null && !isNaN(hour), shape: shape, hasDuration: hasDur, text: meta ? meta.text : comment, color: meta && meta.color, sound: meta && meta.sound }) : null;
+                        const category_val = window.RC ? window.RC.categoryOf(info_val, meta && meta.expl) : 'Neanalyzováno';
 
                         const dataObject = {
                             dt: datetimeStr,
@@ -4191,6 +4198,7 @@ function loadDataWithPapaParse() {
                             hour: hour,
                             archive_id: archive_id,
                             category: category_val,
+                            info: info_val,                      // úplnost údajů 0 až 5
                             src: meta ? meta.source : null,      // zdroj záznamu (např. UFOReportCtr, BlueBook1)
                             typ: meta ? meta.type : null,        // kód typu případu z katalogu
                             expl: meta ? meta.expl : null,       // vysvětlení uvedené v katalogu (Meteor, Aircraft…)
@@ -6479,7 +6487,7 @@ if (resetMtnBtn) {
                 document.getElementById('timeofday-filter').value = "all";
                 document.getElementById('shape-filter').value = "all";
                 const cbA = document.getElementById('show-cat-a');
-                if(cbA) cbA.checked = false;
+                if(cbA) cbA.checked = true;
                 const cbB = document.getElementById('show-cat-b');
                 if(cbB) cbB.checked = true;
                 const cbC = document.getElementById('show-cat-c');
@@ -9161,8 +9169,8 @@ Odpověz česky, stručně a formou odrážek.`;
 <!-- Analytická vrstva: geomagnetická aktivita (Kp index) - viz kp_layer.js, kp_update.py, kp_data.json -->
 <script src="kp_layer.js?v=4"></script>
 <!-- Badatelské nástroje: zdroj a vysvětlení, Slunce a denní doba, starty raket a Starlink, kulturní události -->
-<script src="research_tools.js?v=3"></script>
+<script src="research_tools.js?v=4"></script>
 <!-- Rozšířený badatelský přehrávač (krok rok/měsíc/den, kumulace, časové podmínky vč. Kp, časová osa) -->
-<script src="timeline_pro.js?v=4"></script>
+<script src="timeline_pro.js?v=5"></script>
 </body>
 </html>

@@ -900,6 +900,217 @@
         return best;
     }
 
+    /* ---------- 9. hodnocení záznamů, duplicity mezi archivy, vlny hlášení ---------- */
+
+    /* Znaky v popisu podle klíčových slov. Je to hledání slov, ne posouzení případu:
+     * říká jen, že se o dané věci v popisu píše. Pořadí určuje bit v masce. */
+    const FEATURES = [
+        { id: 'close', re: /\b(land(ed|ing|s)?|on the ground|touched down|tree ?top (level|height)|at close range|close encounter|ce-?(1|2|3|i|ii|iii)\b|hover(ed|ing|s)? (just |right |directly |low )?(above|over) (the |my |our |a )?(ground|road|highway|car|truck|house|home|trees?|field|roof|yard)|\d+ ?(ft|feet|foot|yards|yds|m|meters|metres)\.? (away|above|overhead|off the ground|from (me|us|the car|witness)))|přist[aá]l/i },
+        { id: 'beings', re: /\b(occupants?|humanoids?|beings|(a|the|strange|tall|small|little) being|entit(y|ies)|aliens?|creatures?|figures? (inside|in the|near the)|little (men|man|people)|abduct(ed|ion|ions|ee)|missing time|bytost|posádk)/i },
+        { id: 'effects', re: /\b(burn(s|t)? (marks?|on)|burn(ed|t) (grass|ground|area|circle|ring|skin|spot|patch)|scorch(ed)?|(ground|physical|landing) (traces?|marks?|evidence)|trace case|imprints?|indentations?|radiat(ion|ed)|radioactiv\w*|geiger|(car|engine|motor|vehicle|truck) (died|stalled|stopped|quit|failed|cut out)|(headlights|car lights|house lights|street ?lights) (died|went out|failed|dimmed|flickered)|power (outage|failure|went out|loss)|black ?out|(radio|tv|television|electrical|electronic|electromagnetic|em) (interference|effects?|static|failure|went dead|disturbance)|compass (spun|needle|deviat\w*|affected)|animal reactions?|dogs? (bark\w*|howl\w*|react\w*|whin\w*)|paraly[sz]ed|sunburn\w*|nausea|felt (heat|warmth)|výpadek proudu|motor zhasl)/i },
+        { id: 'record', re: /\b(radar|photo(s|graph|graphs|graphed)?|pictures? (were |was )?taken|(took|take|taken|has|have|got|shot|snapped) (a |some |several |many |the |two |three )?(pictures?|pics|video|footage)|video(s|taped|tape)?|film(ed)?|footage|on camera|camcorder|fotograf\w*|nato[čc]il\w*)/i },
+        { id: 'witness', re: /\b(pilots?|air ?crews?|co-?pilot|flight crew|police(man|men)?|police officers?|officers?|sheriffs?|deput(y|ies)|troopers?|military|air force|usaf|raf|navy|army|coast guard|astronom(er|ers)|air traffic|(tower|radar|traffic) controllers?|(multiple|many|several|numerous|independent) (witnesses|observers)|\d+\+? (witnesses|observers)|(hundreds|thousands|dozens) of (people|witnesses|residents|persons|observers|motorists|spectators)|crowd|polici\w*|voj[aá]\w*)/i },
+        { id: 'motion', re: /\b(right[- ]angle\w*|90[- ]degree|zig[- ]?zag\w*|instant(ly|aneous|aneously)? (acceler\w*|stop\w*|turn\w*|chang\w*|revers\w*|disappear\w*|vanish\w*)|(acceler\w*|stopped|vanished|disappeared|turned) instant(ly|aneously)|shot (off|away|up|straight up|out of sight)|accelerat\w* (rapidly|instantly|away|at)|(fantastic|incredible|impossible|tremendous|unbelievable|terrific|extreme) (speed|rate|velocity|acceleration)|high rate of speed|abrupt(ly)?|erratic(ally)?|darted|darting|stopped (suddenly|abruptly|dead|instantly)|sudden stops?|reversed (direction|course)|maneuver\w*|manoeuv\w*|cik ?cak\w*|prav[ýé]m? [úu]hl\w*)/i },
+        { id: 'structure', re: /\b(windows|(with|had|has|row of|lit|lighted|square|round) (a |\d+ )?windows?|portholes?|domes?|domed|cupola|metallic|metal|antennas?|antennae|(three|four|3|4|landing|tripod) legs|landing (gear|struts|pads)|hatch(es)?|fins|rivets?|seams?|structured|okn[ay]|kopul\w*|kovov\w*)/i }
+    ];
+    const FEATURE_IDS = FEATURES.map(function (f) { return f.id; });
+    function featureMask(text) {
+        if (!text) return 0;
+        let m = 0;
+        for (let i = 0; i < FEATURES.length; i++) if (FEATURES[i].re.test(text)) m |= 1 << i;
+        return m;
+    }
+    const DETAIL_RE = /\b(red|orange|white|blue|green|yellow|silver|black|gr[ae]y|amber|gold(en)?|pink|purple|silent(ly)?|soundless|noiseless|no (sound|noise)|hum(ming)?|buzz(ing)?|roar(ing)?|whistl\w*|whirr?\w*)\b/i;
+    const NO_SHAPE = { '': 1, unknown: 1, other: 1 };
+    /* Úplnost údajů 0 až 5, po bodu za: čas pozorování, tvar, trvání, popis aspoň 60 znaků,
+     * barvu nebo zvuk. o = { hasTime, shape, hasDuration, text, color, sound } */
+    function infoScore(o) {
+        const text = o.text || '';
+        return (o.hasTime ? 1 : 0) + (o.shape && !NO_SHAPE[String(o.shape).toLowerCase()] ? 1 : 0) + (o.hasDuration ? 1 : 0) +
+            (text.length >= 60 ? 1 : 0) + ((o.color || o.sound || DETAIL_RE.test(text)) ? 1 : 0);
+    }
+    // Kategorie: A = katalog uvádí vysvětlení, B = málo údajů (úplnost 0 nebo 1), C = ostatní
+    function categoryOf(info, expl) { return expl ? 'A' : (info <= 1 ? 'B' : 'C'); }
+    // Otisk začátku textu (prvních len písmen a číslic) pro hledání duplicit; 0 = text je kratší než minLen
+    function textKey(text, len, minLen) {
+        const norm = String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, len || 80);
+        if (norm.length < (minLen || 20)) return 0;
+        let h = 2166136261;
+        for (let i = 0; i < norm.length; i++) { h ^= norm.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return (h | 0) || 1;
+    }
+
+    /* Hledání duplicit. inp: day, lat, lon, minute (minuta dne, -1 = čas neznámý), arch (číslo
+     * archivu, -1 = neznámý), full (1 = záznam s plným textem, 0 = katalogový), key (textKey),
+     * head (textKey(text, 12, 6), otisk prvních 12 znaků).
+     * Dva druhy:
+     *   1 = týž archiv má jedno hlášení dvakrát: stejný den a minuta, do km kilometrů, jednou
+     *       s plným textem a jednou jako katalogový záznam, a oba texty začínají stejně nebo
+     *       katalogový text chybí (skryje se katalogový); nebo dva záznamy se stejným textem
+     *       na stejném místě (skryje se druhý);
+     *   2 = týž případ ve více archivech: stejný den, do km kilometrů, časy se liší nejvýš
+     *       o opts.minutes (nebo čas chybí). Zůstanou záznamy archivu, který jich má ve skupině
+     *       nejvíc; ostatní se skryjí. Počet různých hlášení se tak neztrácí.
+     * Vrací { hidden, kind, group, nArch, stats }. */
+    function findDuplicates(inp, opts) {
+        opts = opts || {};
+        const km = opts.km || 10, tol = opts.minutes === undefined ? 90 : opts.minutes;
+        const day = inp.day, lat = inp.lat, lon = inp.lon, minute = inp.minute, arch = inp.arch, full = inp.full, key = inp.key, head = inp.head, n = day.length;
+        const hidden = new Uint8Array(n), kind = new Uint8Array(n), nArch = new Uint8Array(n), linked = new Uint8Array(n);
+        const group = new Int32Array(n).fill(-1), mate = new Int32Array(n).fill(-1), parent = new Int32Array(n);
+        const stats = { same: 0, exact: 0, groups: 0, groupRecords: 0, cross: 0, byArch: [0, 0, 0, 0] };
+        const find = function (x) { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+        const byDay = new Map();
+        for (let i = 0; i < n; i++) {
+            parent[i] = i;
+            if (day[i] !== day[i] || !(lat[i] >= -90 && lat[i] <= 90) || !(lon[i] >= -180 && lon[i] <= 180)) continue;
+            nArch[i] = 1;
+            let list = byDay.get(day[i]);
+            if (!list) { list = []; byDay.set(day[i], list); }
+            list.push(i);
+        }
+        const dLat = km / 111.19;
+        byDay.forEach(function (list) {
+            if (list.length < 2) return;
+            list.sort(function (a, b) { return (lat[a] - lat[b]) || (a - b); });
+            // 1. duplicity uvnitř jednoho archivu; nejdřív dvojice se stejným začátkem textu, pak katalogové bez textu
+            for (let pass = 0; pass < 2; pass++) {
+                for (let a = 0; a < list.length; a++) {
+                    const i = list[a];
+                    if (arch[i] < 0 || minute[i] < 0) continue;
+                    for (let b = a + 1; b < list.length && lat[list[b]] - lat[i] <= dLat; b++) {
+                        const j = list[b];
+                        if (arch[j] !== arch[i] || minute[j] !== minute[i] || hidden[i] || hidden[j]) continue;
+                        if (full[i] !== full[j]) {
+                            const cat = full[i] ? j : i;
+                            if (mate[i] >= 0 || mate[j] >= 0) continue;
+                            if (pass === 0 ? !(head[i] !== 0 && head[i] === head[j]) : head[cat] !== 0) continue;
+                            if (haversineKm(lat[i], lon[i], lat[j], lon[j]) > km) continue;
+                            mate[i] = j; mate[j] = i;
+                            hidden[cat] = 1; kind[cat] = 1; stats.same++;
+                        } else if (pass === 0 && key[i] !== 0 && key[i] === key[j] && haversineKm(lat[i], lon[i], lat[j], lon[j]) <= 1) {
+                            const h = Math.max(i, j);
+                            hidden[h] = 1; kind[h] = 1; stats.exact++;
+                        }
+                    }
+                }
+            }
+            for (let a = 0; a < list.length; a++) {            // 2. týž případ v různých archivech
+                const i = list[a];
+                if (hidden[i] || arch[i] < 0) continue;
+                for (let b = a + 1; b < list.length && lat[list[b]] - lat[i] <= dLat; b++) {
+                    const j = list[b];
+                    if (hidden[j] || arch[j] < 0 || arch[j] === arch[i]) continue;
+                    if (minute[i] >= 0 && minute[j] >= 0 && Math.abs(minute[i] - minute[j]) > tol) continue;
+                    if (haversineKm(lat[i], lon[i], lat[j], lon[j]) > km) continue;
+                    const ra = find(i), rb = find(j);
+                    if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
+                    linked[i] = 1; linked[j] = 1;
+                }
+            }
+        });
+        const members = new Map();
+        for (let i = 0; i < n; i++) {
+            if (!linked[i]) continue;
+            const r = find(i);
+            let list = members.get(r);
+            if (!list) { list = []; members.set(r, list); }
+            list.push(i);
+        }
+        let gid = 0;
+        members.forEach(function (list) {
+            const cnt = new Map();
+            list.forEach(function (i) {
+                let c = cnt.get(arch[i]);
+                if (!c) { c = { n: 0, full: 0 }; cnt.set(arch[i], c); }
+                c.n++; if (full[i]) c.full = 1;
+            });
+            let best = -1, bc = null;
+            cnt.forEach(function (c, a) {
+                if (!bc || c.n > bc.n || (c.n === bc.n && (c.full > bc.full || (c.full === bc.full && a < best)))) { best = a; bc = c; }
+            });
+            const na = Math.min(255, cnt.size);
+            list.forEach(function (i) {
+                group[i] = gid; nArch[i] = na;
+                if (arch[i] !== best) { hidden[i] = 1; kind[i] = 2; stats.cross++; }
+            });
+            gid++; stats.groups++; stats.groupRecords += list.length; stats.byArch[Math.min(5, cnt.size) - 2]++;
+        });
+        for (let i = 0; i < n; i++) {                           // skrytý dvojník patří do skupiny svého protějšku
+            if (kind[i] === 1 && mate[i] >= 0 && group[mate[i]] >= 0) { group[i] = group[mate[i]]; nArch[i] = nArch[mate[i]]; }
+        }
+        return { hidden: hidden, kind: kind, group: group, nArch: nArch, mate: mate, stats: stats };
+    }
+
+    /* Vlny hlášení metodou ST-DBSCAN: hlášení patří k sobě, když jsou od sebe nejvýš km
+     * kilometrů a days dnů. Jádrem vlny je hlášení, které má v tomto okolí (včetně sebe)
+     * aspoň minPts hlášení; vlna se od jader šíří dál. Vrací { labels, n }: číslo vlny
+     * pro každé hlášení (-1 = mimo vlnu). */
+    function stDbscan(lat, lon, day, opts) {
+        opts = opts || {};
+        const km = opts.km || 50, days = opts.days === undefined ? 2 : opts.days, minPts = opts.minPts || 5, n = lat.length;
+        const B = bucketPoints(lat, lon, day), labels = new Int32Array(n).fill(-2);
+        const query = function (i) {
+            const out = [];
+            forNear(B, lat[i], lon[i], km, day[i] - days, day[i] + days, function (j) { out.push(j); });
+            return out;
+        };
+        let c = 0;
+        for (let i = 0; i < n; i++) {
+            if (labels[i] !== -2) continue;
+            const nb = query(i);
+            if (nb.length < minPts) { labels[i] = -1; continue; }
+            labels[i] = c;
+            while (nb.length) {
+                const j = nb.pop();
+                if (labels[j] === -1) { labels[j] = c; continue; }      // okrajové hlášení
+                if (labels[j] !== -2) continue;
+                labels[j] = c;
+                const nb2 = query(j);
+                if (nb2.length >= minPts) for (let k = 0; k < nb2.length; k++) if (labels[nb2[k]] < 0) nb.push(nb2[k]);
+            }
+            c++;
+        }
+        return { labels: labels, n: c };
+    }
+    /* Popis vln: počet hlášení, první a poslední den, střed, poloměr a srovnání s obvyklým
+     * počtem. Obvyklý počet = hlášení ve stejném okruhu za rok před vlnou a rok po ní,
+     * přepočtená na délku vlny (opts.minDay a opts.maxDay omezí rok na pokrytí daty).
+     * Vrací pole seřazené podle počtu hlášení. */
+    function waveSummaries(W, lat, lon, day, opts) {
+        opts = opts || {};
+        const km = opts.km || 50, list = [];
+        for (let c = 0; c < W.n; c++) list.push({ id: c, n: 0, dayMin: Infinity, dayMax: -Infinity, lat: 0, lon: 0, radiusKm: 0, first: -1 });
+        for (let i = 0; i < lat.length; i++) {
+            const c = W.labels[i];
+            if (c < 0) continue;
+            const w = list[c];
+            w.n++; w.lat += lat[i]; w.lon += lon[i];
+            if (day[i] < w.dayMin) { w.dayMin = day[i]; w.first = i; }
+            if (day[i] > w.dayMax) w.dayMax = day[i];
+        }
+        list.forEach(function (w) { w.lat /= w.n; w.lon /= w.n; });
+        for (let i = 0; i < lat.length; i++) {
+            const c = W.labels[i];
+            if (c < 0) continue;
+            const d = haversineKm(list[c].lat, list[c].lon, lat[i], lon[i]);
+            if (d > list[c].radiusKm) list[c].radiusKm = d;
+        }
+        const B = bucketPoints(lat, lon, day);
+        const minDay = opts.minDay === undefined ? -Infinity : opts.minDay, maxDay = opts.maxDay === undefined ? Infinity : opts.maxDay;
+        list.forEach(function (w) {
+            const R = Math.max(w.radiusKm, km), span = w.dayMax - w.dayMin + 1;
+            const d0 = Math.max(minDay, w.dayMin - 365), d1 = Math.min(maxDay, w.dayMax + 365), baseDays = (w.dayMin - d0) + (d1 - w.dayMax);
+            let inSpan = 0, out = 0;
+            forNear(B, w.lat, w.lon, R, d0, d1, function (i) { if (B.day[i] >= w.dayMin && B.day[i] <= w.dayMax) inSpan++; else out++; });
+            w.inArea = inSpan;
+            w.expected = baseDays > 0 ? out * span / baseDays : NaN;
+            w.ratio = w.expected > 0 ? inSpan / w.expected : (baseDays > 0 ? Infinity : NaN);
+        });
+        list.sort(function (a, b) { return (b.n - a.n) || (a.dayMin - b.dayMin); });
+        return list;
+    }
+
     return {
         MS_DAY: MS_DAY, EPOCH_1900: EPOCH_1900, STARLINK_FIRST_DAY: STARLINK_FIRST_DAY, LAUNCH_WINDOW: LAUNCH_WINDOW,
         EXPL_GROUPS: EXPL_GROUPS,
@@ -914,6 +1125,8 @@
         yearHistWeights: yearHistWeights, poissonInterval: poissonInterval, spatialCompare: spatialCompare, spatialVerdict: spatialVerdict,
         buildPolygonIndex: buildPolygonIndex, pointInIndex: pointInIndex, pointsInIndex: pointsInIndex, cellFractions: cellFractions,
         decodeQuakes: decodeQuakes, bucketPoints: bucketPoints, forNear: forNear, selectQuakes: selectQuakes,
-        epochCounts: epochCounts, epochProfile: epochProfile, epochSummary: epochSummary, quakeNear: quakeNear
+        epochCounts: epochCounts, epochProfile: epochProfile, epochSummary: epochSummary, quakeNear: quakeNear,
+        FEATURE_IDS: FEATURE_IDS, featureMask: featureMask, infoScore: infoScore, categoryOf: categoryOf, textKey: textKey,
+        findDuplicates: findDuplicates, stDbscan: stDbscan, waveSummaries: waveSummaries
     };
 });

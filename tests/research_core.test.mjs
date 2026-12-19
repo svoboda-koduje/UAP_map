@@ -311,5 +311,67 @@ const HOUR = 3600000;
     ok(RC.quakeNear(QB, d0 + 1002, 12.7, 10, 100, 3, 3) === null, 'nejbližší otřes: mimo okruh');
 }
 
+// --- hodnocení záznamů ---
+{
+    const bit = id => 1 << RC.FEATURE_IDS.indexOf(id);
+    const has = (text, id) => (RC.featureMask(text) & bit(id)) !== 0;
+    ok(RC.FEATURE_IDS.length === 7 && RC.featureMask('') === 0 && RC.featureMask('Bright light moving slowly east.') === 0, 'znaky: prázdný a běžný popis');
+    ok(has('Object landed in a field 50 ft away', 'close') && has('Disc hovered over the road', 'close') && !has('A plane was flying at high altitude', 'close'), 'znaky: blízké setkání');
+    ok(has('Two small humanoids near the craft', 'beings') && has('Saw a tall being', 'beings') && !has('It was being chased by jets', 'beings'), 'znaky: bytosti');
+    ok(has('Car engine stopped and radio interference', 'effects') && has('Burned grass found next day', 'effects') && !has('It vanished without a trace, burning like a meteor', 'effects'), 'znaky: fyzické účinky');
+    ok(has('Tracked on radar by tower', 'record') && has('I took several pictures', 'record') && !has('It looked like a picture of calm', 'record'), 'znaky: záznam přístrojem');
+    ok(has('Airline pilot and crew', 'witness') && has('3 witnesses', 'witness') && !has('I was alone', 'witness'), 'znaky: svědci');
+    ok(has('Made a right-angle turn and shot off', 'motion') && !has('Moved slowly north', 'motion'), 'znaky: pohyb');
+    ok(has('Metallic disc with a dome and windows', 'structure') && !has('Ball of light', 'structure'), 'znaky: stavba objektu');
+    ok(RC.infoScore({}) === 0 && RC.infoScore({ hasTime: true, shape: 'disk', hasDuration: true, text: 'x'.repeat(60), color: 'Red' }) === 5, 'úplnost: krajní hodnoty');
+    ok(RC.infoScore({ shape: 'Unknown', text: 'A silent orange ball' }) === 1 && RC.infoScore({ shape: 'other', sound: 'NoSound' }) === 1, 'úplnost: neznámý tvar se nepočítá, barva v textu ano');
+    ok(RC.categoryOf(5, 'Meteor') === 'A' && RC.categoryOf(1, null) === 'B' && RC.categoryOf(0, '') === 'B' && RC.categoryOf(2, null) === 'C', 'kategorie A, B, C');
+    ok(RC.textKey('short') === 0 && RC.textKey('Bright orange and white fireballs over town') === RC.textKey('bright ORANGE and white fireballs, over town') && RC.textKey('Bright orange and white fireballs over town') !== RC.textKey('Bright green and white fireballs over town'), 'otisk textu');
+}
+
+// --- duplicity ---
+{
+    // den 100: N (plný text, 21:00) + katalog téhož archivu (21:00, 3 km) + jiný archiv (21:30, 5 km) + jiný archiv ve 2:00
+    // den 101: dva plné záznamy se stejným textem; den 102: dva záznamy jiného archivu než jeden plný; daleko: nic
+    const inp = {
+        day: Int32Array.from([100, 100, 100, 100, 101, 101, 102, 102, 102, 100, 100]),
+        lat: Float32Array.from([50, 50.02, 50.04, 50, 40, 40, 30, 30.01, 30.02, 10, NaN]),
+        lon: Float32Array.from([14, 14.02, 14, 14, -100, -100, 20, 20, 20, 10, 0]),
+        minute: Int16Array.from([1260, 1260, 1290, 120, 600, 600, -1, 700, 720, 1260, 1260]),
+        arch: Int32Array.from([0, 0, 1, 2, 0, 0, 0, 3, 3, 1, 0]),
+        full: Uint8Array.from([1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1]),
+        key: Int32Array.from([5, 0, 0, 0, 77, 77, 9, 0, 0, 0, 5]),
+        head: Int32Array.from([3, 3, 0, 0, 8, 8, 4, 0, 0, 0, 3])
+    };
+    const D = RC.findDuplicates(inp);
+    ok(Array.from(D.hidden).join('') === '01100110000', 'duplicity: co se skryje při počítání jednou');
+    ok(D.kind[1] === 1 && D.kind[2] === 2 && D.kind[5] === 1 && D.kind[6] === 2 && D.kind[3] === 0, 'duplicity: druh (týž archiv, jiný archiv)');
+    ok(D.nArch[0] === 2 && D.nArch[1] === 2 && D.nArch[2] === 2 && D.nArch[3] === 1 && D.nArch[7] === 2 && D.nArch[9] === 1 && D.nArch[10] === 0, 'duplicity: počet archivů u případu');
+    ok(D.group[0] === D.group[2] && D.group[1] === D.group[0] && D.group[3] === -1 && D.group[6] === D.group[8] && D.group[6] !== D.group[0], 'duplicity: skupiny');
+    ok(D.stats.same === 1 && D.stats.exact === 1 && D.stats.groups === 2 && D.stats.cross === 2 && D.stats.byArch[0] === 2, 'duplicity: souhrn');
+    ok(RC.findDuplicates(inp, { minutes: 20 }).hidden[2] === 0, 'duplicity: přísnější shoda času');
+    const other = Object.assign({}, inp, { head: Int32Array.from([3, 6, 0, 0, 8, 8, 4, 0, 0, 0, 3]) });
+    ok(RC.findDuplicates(other).kind[1] !== 1, 'duplicity: stejná minuta, ale jiný text se za dvojí záznam nepočítá');
+    ok(RC.findDuplicates(Object.assign({}, inp, { head: Int32Array.from([3, 0, 0, 0, 8, 8, 4, 0, 0, 0, 3]) })).kind[1] === 1, 'duplicity: katalogový záznam bez textu se spáruje');
+    ok(RC.textKey('Bright orange light', 12, 6) === RC.textKey('bright orange lights over town', 12, 6) && RC.textKey('abc', 12, 6) === 0, 'otisk začátku textu');
+}
+
+// --- vlny hlášení ---
+{
+    const lat = [], lon = [], day = [];
+    for (let k = 0; k < 6; k++) { lat.push(50 + k * 0.05); lon.push(14); day.push(1000 + (k % 3)); }      // vlna A: 6 hlášení, 3 dny
+    for (let k = 0; k < 5; k++) { lat.push(50); lon.push(14); day.push(1200 + k * 40); }                    // totéž místo, řídce v čase
+    for (let k = 0; k < 5; k++) { lat.push(-30 + k * 0.1); lon.push(150); day.push(1001); }                 // vlna B: 5 hlášení, 1 den
+    for (let k = 0; k < 4; k++) { lat.push(10); lon.push(10 + k * 0.01); day.push(1001); }                  // jen 4: není vlna
+    lat.push(NaN); lon.push(0); day.push(1000);
+    const W = RC.stDbscan(lat, lon, day, { km: 50, days: 2, minPts: 5 });
+    ok(W.n === 2 && W.labels[0] === W.labels[5] && W.labels[6] === -1 && W.labels[11] === W.labels[15] && W.labels[11] !== W.labels[0] && W.labels[16] === -1 && W.labels[20] === -1, 'vlny: dvě vlny, řídká a malá skupina ne');
+    ok(RC.stDbscan(lat, lon, day, { km: 50, days: 2, minPts: 4 }).n === 3 && RC.stDbscan(lat, lon, day, { km: 1, days: 2, minPts: 5 }).n === 0, 'vlny: jiný práh a jiný okruh');
+    const S = RC.waveSummaries(W, lat, lon, day, { km: 50 });
+    ok(S.length === 2 && S[0].n === 6 && S[0].dayMin === 1000 && S[0].dayMax === 1002 && S[1].n === 5 && S[1].dayMin === 1001, 'popis vln: pořadí, počty a dny');
+    near(S[0].lat, 50.125, 1e-6, 'popis vln: střed'); near(S[0].radiusKm, 13.9, 0.2, 'popis vln: poloměr');
+    near(S[0].expected, 5 * 3 / 730, 1e-9, 'popis vln: obvyklý počet z roku před a po'); ok(S[0].inArea === 6 && S[1].ratio === Infinity, 'popis vln: počet v okruhu a vlna bez srovnání');
+}
+
 console.log(passed + ' testů prošlo, ' + failed + ' selhalo');
 process.exit(failed ? 1 : 0);

@@ -29,6 +29,15 @@ Podklad: dokument „Návrh na rozšíření badatelských nástrojů UAP mapy�
 - Krok 3.5: zlomy GEM mají licenci CC BY-SA 4.0. `data/layers/faults.json` je odvozená databáze pod stejnou licencí.
 - Krok 3.6: zemětřesení nepoužívají test z vrstvy Kp. Počítají se hlášení po dnech kolem otřesu (30 dnů před až 30 dnů po) a dny kolem otřesu se srovnávají se vzdálenějšími dny na témže místě. Práh je 4,5 pro Severní Ameriku a 6,0 pro zbytek světa.
 
+**Fáze 4, kroky 4.1 až 4.3 jsou hotové** (19. 12. 2026). Proti plánu se změnilo:
+
+- Krok 4.3 (duplicity): rozsah je mnohem větší než původní odhad 7 769 případů. Katalogový zdroj `UFOReportCtr` je archiv NUFORC, takže 48 699 hlášení NUFORC je v databázi dvakrát. Dalších 43 015 záznamů je týž případ z jiného archivu. Při počítání jednou zbývá 232 157 záznamů z 323 871. Režim „počítat jednou“ je volitelný, výchozí stav zůstává beze změny.
+- Krok 4.2 (hodnocení): kód `Type` se nepoužívá, protože k němu chybí kódovník. Úplnost údajů (0 až 5) se počítá z času, tvaru, trvání, délky popisu a barvy nebo zvuku. Znaky v popisu jsou klíčová slova v sedmi skupinách. Trvání se počítá jen jako uvedené nebo neuvedené, protože katalogové záznamy ho mají v jiných jednotkách než NUFORC.
+- Filtr kategorií A/B/C je oživený: A = katalog uvádí vysvětlení, B = úplnost 0 nebo 1, C = ostatní. Kategorie A je nově ve výchozím stavu zaškrtnutá, aby se nezměnil počet zobrazených záznamů.
+- Krok 4.1 (vlny): vlny se hledají v aktuálním výběru bez duplicit. Vlnu lze zobrazit na mapě, odkaz do přehrávače zavedený není.
+
+Kroky 4.4 až 4.6 (geomagnetické pole a aurorální ovál, Hpo/Dst a sluneční erupce, pobřeží a energetická infrastruktura) zatím zavedené nejsou.
+
 Soubory fáze 3: `layers_update.py` (ruční spuštění po `population_update.py`), `data/layers/*.json`, `quake_update.py`, `data/quakes.json`, `.github/workflows/aktualizace_zemetreseni.yml` (měsíčně).
 
 Soubory fáze 2: `population_update.py`, `data/population.json`, `data/light.json`. Skript se spouští ručně, vyžaduje `numpy`, `inflate64` a `pillow`.

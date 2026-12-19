@@ -11,7 +11,9 @@
  *   - noční svícení v místě pozorování (filtr a srovnání s obyvatelstvem),
  *   - vzdálenostní profily: hlášení podle vzdálenosti od letišť, jaderných zařízení,
  *     vojenských prostorů a zlomů proti obyvatelstvu,
- *   - zemětřesení: počet hlášení po dnech kolem otřesu v okruhu.
+ *   - zemětřesení: počet hlášení po dnech kolem otřesu v okruhu,
+ *   - kvalita záznamů: duplicity mezi archivy, úplnost údajů a znaky v popisu,
+ *   - vlny hlášení: shluky v prostoru a čase (ST-DBSCAN).
  *
  * Výpočty jsou v research_core.js (window.RC), těžký výpočet polohy Slunce
  * běží ve Web Workeru (research_worker.js). Na mapu se modul napojuje přes
@@ -25,7 +27,7 @@
     const RC = root.RC;
     if (!RC) { console.warn('Badatelské nástroje: chybí research_core.js'); return; }
 
-    const VERSION = '3';
+    const VERSION = '4';
     const COLORS = ['#257de0', '#f47230', '#00b894'];   // tři kategorické barvy (ověřené i pro barvoslepost)
     const NEUTRAL = '#9aa0a6';
     const TOP_SOURCES = 12;
@@ -185,6 +187,46 @@
             quakeCaveat: '<strong>Omezení:</strong> datum hlášení je v místním čase a datum otřesu ve světovém čase, takže se mohou lišit o jeden den. Po silném otřesu lidé víc sledují okolí a hlásí i běžné jevy, proto vyšší počet po otřesu ještě neznamená souvislost s jevem samotným. Několik hromadných pozorování z jedné noci dokáže výsledek vychýlit, proto je interval široký.',
             quakeMethod: function (b, l) { return '<strong>Metoda:</strong> průměrný denní počet hlášení v období se dělí průměrem ze srovnávacích dnů, které jsou od otřesu ' + b + ' až ' + l + ' dnů na obě strany. Srovnává se na stejném místě a ve stejných týdnech, takže růst počtu hlášení v čase ani hustota osídlení výsledek neovlivní. Dotřesy a předtřesy se vynechávají: zůstane jen nejsilnější otřes v okruhu 100 km a 30 dnů. Nejistota: 1000× náhodný výběr otřesů s vracením.'; },
             srcQuake: function (d) { return 'Zemětřesení: <a href="https://earthquake.usgs.gov/earthquakes/search/" target="_blank" rel="noopener">katalog USGS (ComCat)</a>, volné dílo, od roku 1960. Stav k ' + d + '.'; },
+            // --- kvalita záznamů, duplicity, vlny ---
+            rtSecQuality: 'Kvalita záznamů a duplicity',
+            dupLabel: 'Duplicitní záznamy:', dupAll: 'Zobrazit všechny záznamy', dupOnce: 'Počítat každé hlášení jednou', dupMulti: 'Jen případy ve více archivech', dupHidden: 'Jen záznamy, které se při počítání jednou skryjí',
+            dupRun: 'Audit duplicit', rtStatusDups: 'Hledám duplicitní záznamy…',
+            infoLabel: 'Úplnost údajů:', info2: 'Aspoň 2 z 5', info3: 'Aspoň 3 z 5', info4: 'Aspoň 4 z 5', info5: 'Všech 5',
+            featLabel: 'Znaky v popisu:', featAny: 'Aspoň jeden znak', featTwo: 'Aspoň dva znaky', featRun: 'Přehled úplnosti a znaků',
+            feat_close: 'Blízko nebo na zemi', feat_beings: 'Bytosti', feat_effects: 'Fyzické účinky nebo stopy', feat_record: 'Radar, foto nebo video', feat_witness: 'Pilot, policie, armáda, více svědků', feat_motion: 'Neobvyklý pohyb', feat_structure: 'Stavba objektu (okna, kopule, kov)',
+            featNames: ['blízko nebo na zemi', 'bytosti', 'fyzické účinky nebo stopy', 'radar, foto nebo video', 'pilot, policie, armáda nebo více svědků', 'neobvyklý pohyb', 'stavba objektu (okna, kopule, kov)'],
+            popInfo: 'Úplnost údajů', popInfoText: function (n, c) { return n + ' z 5, kategorie ' + c; }, popFeat: 'V popisu', popDup: 'Duplicity',
+            popDupSame: 'dvojí záznam téhož hlášení (při počítání jednou se skryje)',
+            popDupMulti: function (n, hidden) { return 'případ je ve ' + n + ' archivech' + (hidden ? ' (při počítání jednou se skryje)' : ''); },
+            dupTitle: 'Audit duplicit',
+            dupIntro: 'Databáze je složená z více archivů a část hlášení v ní je víckrát. Audit se počítá z celé databáze bez ohledu na filtry.',
+            dupCardAll: 'záznamů celkem', dupCardOnce: 'při počítání jednou', dupCardShare: 'záznamů je navíc',
+            dupThKind: 'Druh', dupThN: 'Záznamů', dupThShare: 'Podíl',
+            dupKindSame: 'Dvojí záznam téhož hlášení v jednom archivu (skryje se)', dupKindCross: 'Týž případ z dalšího archivu (skryje se)', dupKindMulti: 'Zobrazené záznamy případů, které jsou ve více archivech',
+            dupHChart: 'Záznamy podle desetiletí', dupXAxis: 'Desetiletí', dupSeries: ['Zůstane', 'Dvojí záznam téhož archivu', 'Týž případ z dalšího archivu'],
+            dupHGroups: 'Případy podle počtu archivů', dupThArchN: 'Počet archivů', dupThCases: 'Případů', dupArchCounts: ['2 archivy', '3 archivy', '4 archivy', '5 a více archivů'],
+            dupHTop: 'Archivy, které se nejčastěji překrývají s jinými', dupThArch: 'Archiv', dupThRecords: 'Záznamů ve společných případech',
+            dupCaveat: '<strong>Omezení:</strong> shoda se pozná jen podle dne, místa a času. Dvě různá pozorování ze stejného města a stejného večera se mohou spojit do jednoho případu, a naopak týž případ s jiným datem nebo místem zůstane rozdělený. Více archivů u jednoho případu neznamená nezávislé potvrzení, katalogy od sebe často opisují.',
+            dupMethod: '<strong>Metoda:</strong> dvojí záznam = stejný archiv, stejný den a minuta, do 10 km, jednou s plným textem a jednou jako katalogový záznam, oba texty začínají stejně nebo katalogový text chybí. Katalogový zdroj UFOReportCtr je archiv NUFORC. Týž případ ve více archivech = stejný den, do 10 km, časy se liší nejvýš o 90 minut nebo čas chybí. Při počítání jednou zůstanou záznamy toho archivu, který jich má u případu nejvíc.',
+            featTitle: 'Úplnost údajů a znaky v popisu',
+            featIntro: 'Přehled se počítá z aktuálního výběru. Znaky jsou nalezená klíčová slova v popisu, ne posouzení případu.',
+            featCardAny: 'má aspoň jeden znak', featCardTwo: 'má aspoň dva znaky', featThName: 'Znak v popisu', featHInfo: 'Záznamy podle úplnosti údajů', featXInfo: 'Úplnost údajů (0 až 5)', featYRecords: 'Počet záznamů',
+            featThCat: 'Kategorie', featCats: ['A: katalog uvádí vysvětlení', 'B: málo údajů (úplnost 0 nebo 1)', 'C: ostatní'],
+            featHDecade: 'Podíl záznamů s aspoň jedním znakem podle desetiletí', featYDecade: 'Podíl záznamů se znakem',
+            featCaveat: '<strong>Omezení:</strong> hledají se slova, takže záznam „žádný radar“ dostane znak radaru stejně jako záznam s radarovým sledováním. Popisy jsou krátké (polovina má do 110 znaků) a anglické, česká slova se hledají jen okrajově. Starší katalogové záznamy vybírali badatelé, proto mají znaků víc než hlášení z internetu.',
+            featMethod: '<strong>Metoda:</strong> úplnost údajů je součet pěti bodů: čas pozorování, tvar, trvání, popis aspoň 60 znaků, barva nebo zvuk. Kategorie A = katalog uvádí vysvětlení, B = úplnost 0 nebo 1, C = ostatní. Znaky se hledají v popisu bez strojových polí (Type, Source a dalších).',
+            rtSecWave: 'Vlny hlášení',
+            waveMinLabel: 'Nejmenší počet hlášení pohromadě:', waveKmLabel: 'Vzdálenost mezi hlášeními nejvýš:', waveDaysLabel: 'Odstup mezi hlášeními nejvýš:', waveD1: '1 den', waveD2: '2 dny', waveD7: '7 dnů',
+            waveRun: 'Najít vlny hlášení', rtStatusWaves: 'Hledám vlny hlášení…',
+            waveTitle: 'Vlny hlášení',
+            waveIntro: function (m, km, d) { return 'Vlna je skupina hlášení, ve které má každé jádrové hlášení aspoň ' + m + ' hlášení do ' + km + ' km a ' + d + (d === 1 ? ' dne' : ' dnů') + ' (včetně sebe). Hledá se v aktuálním výběru, duplicitní záznamy se nepočítají.'; },
+            waveCardN: 'vln', waveCardReports: 'hlášení ve vlnách', waveCardShare: 'podíl hlášení ve vlnách', waveNone: 'S tímto nastavením se žádná vlna nenašla.',
+            waveHChart: 'Počet vln podle roku začátku', waveXAxis: 'Rok', waveYAxis: 'Počet vln',
+            waveHTable: function (a, b) { return a < b ? 'Největších ' + a + ' vln z ' + b + ' (všechny jsou v CSV)' : 'Nalezené vlny'; },
+            waveThPlace: 'Nejčastější místo', waveThFrom: 'Začátek', waveThDays: 'Dnů', waveThN: 'Hlášení', waveThRadius: 'Poloměr', waveThRatio: 'Proti obvyklému počtu', waveShow: 'Ukázat na mapě', waveNoBase: 'jinak žádná hlášení',
+            waveLegend: 'Zobrazena vlna', waveClear: 'Zrušit',
+            waveCaveat: '<strong>Omezení:</strong> vlna hlášení nemusí být vlna jevů. Vyvolá ji i jasný meteor, start rakety, ohňostroj nebo zpráva v médiích, po které lidé hlásí víc. Vlna se může řetězit: sousední hlášení na sebe navazují a celek je pak větší než zvolená vzdálenost.',
+            waveMethod: '<strong>Metoda:</strong> shlukování ST-DBSCAN podle vzdálenosti a dne hlášení. Sloupec „proti obvyklému počtu“ dělí počet hlášení v okruhu vlny počtem, který ve stejném okruhu připadá na stejně dlouhé období v roce před vlnou a v roce po ní.',
             srcLaunch: 'Starty raket: GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>), licence CC BY 4.0.'
         },
         en: {
@@ -335,6 +377,46 @@
             quakeCaveat: '<strong>Limitations:</strong> the report date is in local time and the quake date in universal time, so they can differ by one day. After a strong quake people watch their surroundings more and report ordinary things too, so a higher count after a quake does not yet mean a link with the phenomenon itself. A few mass sightings from one night can shift the result, which is why the interval is wide.',
             quakeMethod: function (b, l) { return '<strong>Method:</strong> the mean daily number of reports in the period is divided by the mean of the comparison days, which are ' + b + ' to ' + l + ' days from the quake on both sides. The comparison is made at the same place and in the same weeks, so neither the growth of reports over time nor population density affects the result. Aftershocks and foreshocks are left out: only the strongest quake within 100 km and 30 days stays. Uncertainty: quakes are resampled with replacement 1000 times.'; },
             srcQuake: function (d) { return 'Earthquakes: <a href="https://earthquake.usgs.gov/earthquakes/search/" target="_blank" rel="noopener">USGS catalogue (ComCat)</a>, public domain, since 1960. As of ' + d + '.'; },
+            // --- record quality, duplicates, waves ---
+            rtSecQuality: 'Record quality and duplicates',
+            dupLabel: 'Duplicate records:', dupAll: 'Show all records', dupOnce: 'Count each report once', dupMulti: 'Only cases found in several archives', dupHidden: 'Only records hidden when counting once',
+            dupRun: 'Duplicate audit', rtStatusDups: 'Looking for duplicate records…',
+            infoLabel: 'Completeness of data:', info2: 'At least 2 of 5', info3: 'At least 3 of 5', info4: 'At least 4 of 5', info5: 'All 5',
+            featLabel: 'Features in the description:', featAny: 'At least one feature', featTwo: 'At least two features', featRun: 'Overview of completeness and features',
+            feat_close: 'Close or on the ground', feat_beings: 'Beings', feat_effects: 'Physical effects or traces', feat_record: 'Radar, photo or video', feat_witness: 'Pilot, police, military, several witnesses', feat_motion: 'Unusual motion', feat_structure: 'Structure (windows, dome, metal)',
+            featNames: ['close or on the ground', 'beings', 'physical effects or traces', 'radar, photo or video', 'pilot, police, military or several witnesses', 'unusual motion', 'structure (windows, dome, metal)'],
+            popInfo: 'Completeness of data', popInfoText: function (n, c) { return n + ' of 5, category ' + c; }, popFeat: 'In the description', popDup: 'Duplicates',
+            popDupSame: 'second record of the same report (hidden when counting once)',
+            popDupMulti: function (n, hidden) { return 'the case is in ' + n + ' archives' + (hidden ? ' (hidden when counting once)' : ''); },
+            dupTitle: 'Duplicate audit',
+            dupIntro: 'The database is put together from several archives and some reports are in it more than once. The audit uses the whole database regardless of filters.',
+            dupCardAll: 'records in total', dupCardOnce: 'when counting once', dupCardShare: 'of records are extra',
+            dupThKind: 'Kind', dupThN: 'Records', dupThShare: 'Share',
+            dupKindSame: 'Second record of the same report in one archive (hidden)', dupKindCross: 'Same case from another archive (hidden)', dupKindMulti: 'Shown records of cases found in several archives',
+            dupHChart: 'Records by decade', dupXAxis: 'Decade', dupSeries: ['Kept', 'Second record in the same archive', 'Same case from another archive'],
+            dupHGroups: 'Cases by number of archives', dupThArchN: 'Number of archives', dupThCases: 'Cases', dupArchCounts: ['2 archives', '3 archives', '4 archives', '5 or more archives'],
+            dupHTop: 'Archives that overlap with others most often', dupThArch: 'Archive', dupThRecords: 'Records in shared cases',
+            dupCaveat: '<strong>Limitations:</strong> a match is recognised only by day, place and time. Two different sightings from the same town and evening can be joined into one case, and the same case with a different date or place stays split. Several archives for one case do not mean independent confirmation; catalogues often copy from each other.',
+            dupMethod: '<strong>Method:</strong> a second record = same archive, same day and minute, within 10 km, once with full text and once as a catalogue record, both texts starting the same or the catalogue text missing. The catalogue source UFOReportCtr is the NUFORC archive. The same case in several archives = same day, within 10 km, times at most 90 minutes apart or time missing. When counting once, the records of the archive with the most records for the case are kept.',
+            featTitle: 'Completeness of data and features in the description',
+            featIntro: 'The overview uses the current selection. Features are keywords found in the description, not an assessment of the case.',
+            featCardAny: 'have at least one feature', featCardTwo: 'have at least two features', featThName: 'Feature in the description', featHInfo: 'Records by completeness of data', featXInfo: 'Completeness of data (0 to 5)', featYRecords: 'Number of records',
+            featThCat: 'Category', featCats: ['A: the catalogue gives an explanation', 'B: little data (completeness 0 or 1)', 'C: the rest'],
+            featHDecade: 'Share of records with at least one feature by decade', featYDecade: 'Share of records with a feature',
+            featCaveat: '<strong>Limitations:</strong> words are searched for, so a record saying "no radar" gets the radar feature just like a record with radar tracking. Descriptions are short (half have up to 110 characters) and in English; Czech words are searched only marginally. Older catalogue records were selected by researchers, so they carry more features than reports from the internet.',
+            featMethod: '<strong>Method:</strong> completeness of data is the sum of five points: time of the sighting, shape, duration, a description of at least 60 characters, colour or sound. Category A = the catalogue gives an explanation, B = completeness 0 or 1, C = the rest. Features are searched in the description without the machine fields (Type, Source and others).',
+            rtSecWave: 'Waves of reports',
+            waveMinLabel: 'Smallest number of reports together:', waveKmLabel: 'Distance between reports at most:', waveDaysLabel: 'Gap between reports at most:', waveD1: '1 day', waveD2: '2 days', waveD7: '7 days',
+            waveRun: 'Find waves of reports', rtStatusWaves: 'Looking for waves of reports…',
+            waveTitle: 'Waves of reports',
+            waveIntro: function (m, km, d) { return 'A wave is a group of reports in which every core report has at least ' + m + ' reports within ' + km + ' km and ' + d + (d === 1 ? ' day' : ' days') + ' (itself included). The search uses the current selection; duplicate records are not counted.'; },
+            waveCardN: 'waves', waveCardReports: 'reports in waves', waveCardShare: 'share of reports in waves', waveNone: 'No wave was found with these settings.',
+            waveHChart: 'Number of waves by starting year', waveXAxis: 'Year', waveYAxis: 'Number of waves',
+            waveHTable: function (a, b) { return a < b ? 'The ' + a + ' largest waves of ' + b + ' (all are in the CSV)' : 'Waves found'; },
+            waveThPlace: 'Most frequent place', waveThFrom: 'Start', waveThDays: 'Days', waveThN: 'Reports', waveThRadius: 'Radius', waveThRatio: 'Against the usual number', waveShow: 'Show on the map', waveNoBase: 'no other reports',
+            waveLegend: 'Wave shown', waveClear: 'Cancel',
+            waveCaveat: '<strong>Limitations:</strong> a wave of reports need not be a wave of phenomena. A bright meteor, a rocket launch, fireworks or a media story that makes people report more will cause one too. A wave can chain: neighbouring reports follow on from each other and the whole is then larger than the chosen distance.',
+            waveMethod: '<strong>Method:</strong> ST-DBSCAN clustering by distance and day of the report. The column "against the usual number" divides the number of reports within the radius of the wave by the number that falls on an equally long period in the same radius in the year before the wave and the year after it.',
             srcLaunch: 'Rocket launches: GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>), licence CC BY 4.0.'
         }
     };
@@ -369,7 +451,9 @@
         mtnReady: false, mtnData: null, mtnBusy: null,
         light: null, lightBusy: null, lightFilter: 'all',
         near: {}, nearBusy: {}, nearId: 'airports', nearFilter: 'all', nearShow: false, nearGroup: null, nearRenderer: null,
-        quakes: null, quakeBusy: null, quakeMag: 4.5, quakeKm: 100, quakeFilter: 'all', quakeSel: null
+        quakes: null, quakeBusy: null, quakeMag: 4.5, quakeKm: 100, quakeFilter: 'all', quakeSel: null,
+        dups: null, dupBusy: null, dupData: null, dupFilter: 'all', infoMin: 0, featFilter: 'all',
+        waveKm: 50, waveDays: 2, waveMin: 5, waveRun: 0, waveShow: null, waveInfo: null, waveList: null
     };
 
     function data() { return (typeof allData !== 'undefined' && allData && allData.length) ? allData : []; }
@@ -513,7 +597,32 @@
         if (state.lightFilter !== 'all' && state.light && lightOf(it) !== +state.lightFilter) return false;
         if (state.nearFilter !== 'all' && state.near[state.nearId] && nearOf(it, state.nearId) !== +state.nearFilter) return false;
         if (state.quakeFilter !== 'all' && state.quakes && !quakeOf(it)[state.quakeFilter]) return false;
+        if (state.infoMin > 0 && !(it.info >= state.infoMin)) return false;
+        if (state.featFilter !== 'all') {
+            const m = featOf(it);
+            if (state.featFilter === 'any' ? !m : (state.featFilter === 'two' ? bitCount(m) < 2 : !(m & (1 << +state.featFilter)))) return false;
+        }
+        if (state.dupFilter !== 'all' && state.dups) {
+            if (state.dupFilter === 'once' ? it._dh === 1 : (state.dupFilter === 'multi' ? !(it._dn >= 2) : it._dh !== 1)) return false;
+        }
+        if (state.waveShow !== null && !(it._wr === state.waveRun && it._wv === state.waveShow)) return false;
         return true;
+    }
+    // Text popisu bez strojových polí na konci a znaky v něm (bitová maska podle RC.FEATURE_IDS)
+    function textOf(it) {
+        if (!(it.src || it.typ || it.expl || it.snd || it.col || it.auth)) return it.comment || '';
+        const m = RC.parseMeta(it.comment);
+        return m ? m.text : (it.comment || '');
+    }
+    function featOf(it) {
+        if (it._fm === undefined) it._fm = RC.featureMask(textOf(it));
+        return it._fm;
+    }
+    function bitCount(m) { let c = 0; while (m) { c += m & 1; m >>= 1; } return c; }
+    function featNames(m) {
+        const names = t('featNames'), out = [];
+        RC.FEATURE_IDS.forEach(function (id, i) { if (m & (1 << i)) out.push(names[i]); });
+        return out;
     }
     // Zemětřesení kolem hlášení podle zvoleného magnituda a okruhu: { after, before } (nejbližší otřes nebo null)
     function quakeSet() {
@@ -596,6 +705,13 @@
             html += '<div class="rt-popup-line"><strong>🌃 ' + esc(t('rtPopLight')) + '</strong> ' + esc(t('rtLightNames')[lightOf(it)]) +
                 ' <span class="rt-popup-ut">(' + esc(t('rtPopLightSrc')(state.light.year)) + ')</span></div>';
         }
+        if (it.info !== null && it.info !== undefined) {
+            html += '<div class="rt-popup-line"><strong>📋 ' + esc(t('popInfo')) + ':</strong> ' + esc(t('popInfoText')(it.info, it.category)) + '</div>';
+        }
+        if (featOf(it)) html += '<div class="rt-popup-line"><strong>🔎 ' + esc(t('popFeat')) + ':</strong> ' + esc(featNames(featOf(it)).join(', ')) + '</div>';
+        if (state.dups && (it._dh === 1 || it._dn >= 2)) {
+            html += '<div class="rt-popup-line"><strong>🗂️ ' + esc(t('popDup')) + ':</strong> ' + esc(it._dk === 1 ? t('popDupSame') : t('popDupMulti')(it._dn, it._dh === 1)) + '</div>';
+        }
         if (state.quakes) {
             const qm = quakeOf(it), hit = qm.after || qm.before;
             if (hit) {
@@ -620,6 +736,9 @@
         }
         if (state.flagsReady) { out.starlink_like = (it._lf & 1) ? 1 : 0; out.launch_candidate = (it._lf & 2) ? 1 : 0; }
         if (state.light) out.night_light_class = lightOf(it) >= 0 ? lightOf(it) : '';
+        out.category = it.category || ''; out.info_score = (it.info === null || it.info === undefined) ? '' : it.info;
+        out.text_features = RC.FEATURE_IDS.filter(function (id, i) { return featOf(it) & (1 << i); }).join('+');
+        if (state.dups) { out.duplicate_kind = it._dk || 0; out.hidden_when_counted_once = it._dh || 0; out.n_archives = it._dn || 1; }
         if (state.quakes) { const qm = quakeOf(it); out.quake_3d_before_report = qm.after ? 1 : 0; out.quake_3d_after_report = qm.before ? 1 : 0; }
         Object.keys(state.near).forEach(function (id) { const b = nearOf(it, id); out['km_band_' + id] = b < 0 ? '' : NEAR_CSV[b]; });
         return out;
@@ -631,8 +750,8 @@
     }
 
     function resetFilter() {
-        state.srcFilter = 'all'; state.explFilter = 'all'; state.sunFilter = 'all'; state.launchFilter = 'all'; state.colorBy = 'none'; state.lightFilter = 'all'; state.nearFilter = 'all'; state.quakeFilter = 'all';
-        [['rt-src', 'all'], ['rt-expl', 'all'], ['rt-sun', 'all'], ['rt-launch', 'all'], ['rt-color', 'none'], ['rt-light', 'all'], ['rt-near-filter', 'all'], ['rt-quake-filter', 'all']].forEach(function (p) { const el = $(p[0]); if (el) el.value = p[1]; });
+        state.srcFilter = 'all'; state.explFilter = 'all'; state.sunFilter = 'all'; state.launchFilter = 'all'; state.colorBy = 'none'; state.lightFilter = 'all'; state.nearFilter = 'all'; state.quakeFilter = 'all'; state.dupFilter = 'all'; state.infoMin = 0; state.featFilter = 'all'; state.waveShow = null; state.waveInfo = null;
+        [['rt-src', 'all'], ['rt-expl', 'all'], ['rt-sun', 'all'], ['rt-launch', 'all'], ['rt-color', 'none'], ['rt-light', 'all'], ['rt-near-filter', 'all'], ['rt-quake-filter', 'all'], ['rt-dup', 'all'], ['rt-info', '0'], ['rt-feat', 'all']].forEach(function (p) { const el = $(p[0]); if (el) el.value = p[1]; });
         updateLegend();
     }
 
@@ -646,6 +765,9 @@
             rows.push(html);
         }
         if (state.gridMode !== 'off' && state.gridStats) rows.push(gridLegendHtml());
+        if (state.waveShow !== null && state.waveInfo) {
+            rows.push('<span class="rt-legend-item"><span><strong>' + esc(t('waveLegend')) + ':</strong> ' + esc(state.waveInfo) + '</span><button type="button" id="rt-wave-clear" class="rt-legend-btn">' + esc(t('waveClear')) + '</button></span>');
+        }
         if (state.nearShow && state.near[state.nearId]) {
             rows.push('<span class="rt-legend-item"><i style="background:' + NEAR_COLOR + '"></i>' + esc(t('nearNames')[state.nearId]) + ' (' + fmt(state.near[state.nearId].features.items.length, 0) + ')</span>');
         }
@@ -1490,6 +1612,233 @@
         }).catch(noData).then(function () { busy('rt-quake-run', false); });
     }
 
+    // --- duplicity mezi archivy ---
+    function archName(it) { return it.src ? (it.src === 'UFOReportCtr' ? 'NUFORC' : it.src.replace(/\d+$/, '')) : null; }
+
+    function ensureDups() {
+        const all = data();
+        if (!all.length) return Promise.reject(new Error('nodata'));
+        if (state.dups && state.dupData === all) return Promise.resolve(state.dups);
+        if (state.dupBusy) return state.dupBusy;
+        setStatus(t('rtStatusDups'));
+        const n = all.length, ids = new Map(), names = [];
+        const inp = { day: new Int32Array(n), lat: new Float32Array(n), lon: new Float32Array(n), minute: new Int16Array(n), arch: new Int32Array(n),
+            full: new Uint8Array(n), key: new Int32Array(n), head: new Int32Array(n) };
+        const idOf = function (name) { let id = ids.get(name); if (id === undefined) { id = names.length; ids.set(name, id); names.push(name); } return id; };
+        for (let i = 0; i < n; i++) {
+            const it = all[i], p = RC.parseDt(it.dt), text = textOf(it);
+            const hasMeta = !!(it.src || it.typ || it.expl || it.snd || it.col || it.auth), name = archName(it);
+            if (it._rd === undefined) it._rd = p ? p.day : null;
+            inp.day[i] = p ? p.day : 0; inp.lat[i] = p ? it.lat : NaN; inp.lon[i] = it.lon;
+            inp.minute[i] = p && p.hasTime ? p.h * 60 + p.mi : -1;
+            inp.full[i] = hasMeta ? 0 : 1;
+            inp.arch[i] = name ? idOf(name) : (hasMeta ? -1 : idOf('NUFORC'));
+            inp.key[i] = RC.textKey(text); inp.head[i] = RC.textKey(text, 12, 6);
+        }
+        const arch = inp.arch.slice();
+        state.dupBusy = inWorker('dups', inp, function () { return RC.findDuplicates(inp); }).then(function (D) {
+            for (let i = 0; i < n; i++) { const it = all[i]; it._dh = D.hidden[i]; it._dk = D.kind[i]; it._dn = D.nArch[i]; it._da = arch[i]; }
+            state.dups = { stats: D.stats, names: names }; state.dupData = all; state.dupBusy = null; setStatus('');
+            return state.dups;
+        }).catch(function (err) { state.dupBusy = null; setStatus(t('rtStatusErr'), true); console.warn('Badatelské nástroje: hledání duplicit selhalo:', err); throw err; });
+        return state.dupBusy;
+    }
+
+    function runDups() {
+        busy('rt-dup-run', true);
+        return ensureDups().then(function (D) {
+            const all = data(), names = D.names;
+            let same = 0, cross = 0, multiVisible = 0;
+            const dec = new Map(), per = new Map();
+            for (let i = 0; i < all.length; i++) {
+                const it = all[i];
+                if (!(it.year > 0)) continue;
+                const d = Math.floor(it.year / 10) * 10;
+                let row = dec.get(d);
+                if (!row) { row = [0, 0, 0]; dec.set(d, row); }
+                if (it._dk === 1) { same++; row[1]++; } else if (it._dk === 2) { cross++; row[2]++; } else row[0]++;
+                if (it._dn >= 2) {
+                    if (it._dh !== 1) multiVisible++;
+                    if (it._da >= 0) per.set(it._da, (per.get(it._da) || 0) + 1);
+                }
+            }
+            const total = all.length, hiddenAll = same + cross, st = D.stats;
+            const decs = Array.from(dec.keys()).sort(function (a, b) { return a - b; });
+            const top = Array.from(per.entries()).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 12);
+            const archLabels = t('dupArchCounts');
+
+            let html = '<p class="rt-note">' + t('dupIntro') + '</p><div class="rt-cards">' + card(fmt(total, 0), t('dupCardAll')) + card(fmt(total - hiddenAll, 0), t('dupCardOnce')) +
+                card(fmt(100 * hiddenAll / total, 1) + ' %', t('dupCardShare')) + '</div>' +
+                '<table class="rt-table rt-table-first"><tr><th>' + esc(t('dupThKind')) + '</th><th>' + esc(t('dupThN')) + '</th><th>' + esc(t('dupThShare')) + '</th></tr>' +
+                '<tr><td>' + esc(t('dupKindSame')) + '</td><td>' + fmt(same, 0) + '</td><td>' + fmt(100 * same / total, 1) + ' %</td></tr>' +
+                '<tr><td>' + esc(t('dupKindCross')) + '</td><td>' + fmt(cross, 0) + '</td><td>' + fmt(100 * cross / total, 1) + ' %</td></tr>' +
+                '<tr><td>' + esc(t('dupKindMulti')) + '</td><td>' + fmt(multiVisible, 0) + '</td><td>' + fmt(100 * multiVisible / total, 1) + ' %</td></tr></table>' +
+                '<h4>' + esc(t('dupHChart')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-dup"></canvas></div>' +
+                '<h4>' + esc(t('dupHGroups')) + '</h4><table class="rt-table rt-table-first"><tr><th>' + esc(t('dupThArchN')) + '</th><th>' + esc(t('dupThCases')) + '</th></tr>';
+            st.byArch.forEach(function (c, i) { html += '<tr><td>' + esc(archLabels[i]) + '</td><td>' + fmt(c, 0) + '</td></tr>'; });
+            html += '</table><h4>' + esc(t('dupHTop')) + '</h4><table class="rt-table rt-table-first"><tr><th>' + esc(t('dupThArch')) + '</th><th>' + esc(t('dupThRecords')) + '</th></tr>';
+            top.forEach(function (e) { html += '<tr><td>' + esc(names[e[0]]) + '</td><td>' + fmt(e[1], 0) + '</td></tr>'; });
+            html += '</table><div class="rt-method"><p>' + t('dupCaveat') + '</p><p>' + t('dupMethod') + '</p></div>';
+
+            const csv = ['decade;records_kept;duplicates_same_archive;duplicates_other_archive'];
+            decs.forEach(function (d) { const r = dec.get(d); csv.push(d + ';' + r[0] + ';' + r[1] + ';' + r[2]); });
+            csv.push(''); csv.push('archive;records_in_multi_archive_cases');
+            Array.from(per.entries()).sort(function (a, b) { return b[1] - a[1]; }).forEach(function (e) { csv.push(String(names[e[0]]).replace(/;/g, ',') + ';' + e[1]); });
+            openModal(t('dupTitle'), html, { name: 'uap_duplicates_' + total + '.csv', lines: csv });
+            const kinds = t('dupSeries'), options = barOptions(t('dupXAxis'), t('featYRecords'), true);
+            options.scales.x.stacked = true; options.scales.y.stacked = true;
+            state.charts.push(new Chart($('rt-chart-dup').getContext('2d'), {
+                type: 'bar',
+                data: { labels: decs.map(String), datasets: [0, 1, 2].map(function (k) { return { label: kinds[k], data: decs.map(function (d) { return dec.get(d)[k]; }), backgroundColor: COLORS[k], borderColor: '#ffffff', borderWidth: 1, borderRadius: 2 }; }) },
+                options: options
+            }));
+        }).catch(noData).then(function () { busy('rt-dup-run', false); });
+    }
+
+    // --- přehled úplnosti údajů a znaků v popisu ---
+    function runFeatures() {
+        const items = currentItems();
+        if (!items.length) { noData(new Error('nodata')); return; }
+        const n = items.length, fc = RC.FEATURE_IDS.map(function () { return 0; }), info = [0, 0, 0, 0, 0, 0], cat = { A: 0, B: 0, C: 0 }, byN = [0, 0, 0];
+        const dec = new Map();
+        for (let i = 0; i < n; i++) {
+            const it = items[i], m = featOf(it), c = bitCount(m);
+            for (let k = 0; k < fc.length; k++) if (m & (1 << k)) fc[k]++;
+            byN[Math.min(2, c)]++;
+            if (it.info >= 0 && it.info <= 5) info[it.info]++;
+            if (cat[it.category] !== undefined) cat[it.category]++;
+            if (it.year > 0) {
+                const d = Math.floor(it.year / 10) * 10;
+                let row = dec.get(d);
+                if (!row) { row = [0, 0, 0]; dec.set(d, row); }
+                row[0]++; if (c) row[1]++; row[2] += it.info || 0;
+            }
+        }
+        const names = t('featNames'), decs = Array.from(dec.keys()).sort(function (a, b) { return a - b; }).filter(function (d) { return dec.get(d)[0] >= 100; });
+        let html = '<p class="rt-note">' + t('featIntro') + '</p><div class="rt-cards">' + card(fmt(n, 0), t('rateCardN')) + card(fmt(100 * (byN[1] + byN[2]) / n, 1) + ' %', t('featCardAny')) +
+            card(fmt(100 * byN[2] / n, 1) + ' %', t('featCardTwo')) + '</div>' +
+            '<table class="rt-table rt-table-first"><tr><th>' + esc(t('featThName')) + '</th><th>' + esc(t('dupThN')) + '</th><th>' + esc(t('dupThShare')) + '</th></tr>';
+        fc.forEach(function (c, k) { html += '<tr><td>' + esc(names[k]) + '</td><td>' + fmt(c, 0) + '</td><td>' + fmt(100 * c / n, 1) + ' %</td></tr>'; });
+        html += '</table><h4>' + esc(t('featHInfo')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-info"></canvas></div>' +
+            '<table class="rt-table rt-table-first"><tr><th>' + esc(t('featThCat')) + '</th><th>' + esc(t('dupThN')) + '</th><th>' + esc(t('dupThShare')) + '</th></tr>';
+        ['A', 'B', 'C'].forEach(function (c, k) { html += '<tr><td>' + esc(t('featCats')[k]) + '</td><td>' + fmt(cat[c], 0) + '</td><td>' + fmt(100 * cat[c] / n, 1) + ' %</td></tr>'; });
+        html += '</table><h4>' + esc(t('featHDecade')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-featdec"></canvas></div>' +
+            '<div class="rt-method"><p>' + t('featCaveat') + '</p><p>' + t('featMethod') + '</p></div>';
+        const csv = ['feature;records;share'];
+        fc.forEach(function (c, k) { csv.push(RC.FEATURE_IDS[k] + ';' + c + ';' + (c / n).toFixed(5)); });
+        csv.push(''); csv.push('info_score;records'); info.forEach(function (c, k) { csv.push(k + ';' + c); });
+        csv.push(''); csv.push('category;records'); ['A', 'B', 'C'].forEach(function (c) { csv.push(c + ';' + cat[c]); });
+        csv.push(''); csv.push('decade;records;share_with_feature;mean_info_score');
+        decs.forEach(function (d) { const r = dec.get(d); csv.push(d + ';' + r[0] + ';' + (r[1] / r[0]).toFixed(5) + ';' + (r[2] / r[0]).toFixed(3)); });
+        openModal(t('featTitle'), html, { name: 'uap_record_quality_' + n + '.csv', lines: csv });
+        state.charts.push(new Chart($('rt-chart-info').getContext('2d'), {
+            type: 'bar',
+            data: { labels: ['0', '1', '2', '3', '4', '5'], datasets: [{ label: t('featYRecords'), data: info, backgroundColor: COLORS[0], borderRadius: 4, maxBarThickness: 60 }] },
+            options: barOptions(t('featXInfo'), t('featYRecords'), false)
+        }));
+        state.charts.push(new Chart($('rt-chart-featdec').getContext('2d'), {
+            type: 'bar',
+            data: { labels: decs.map(String), datasets: [{ label: t('featYDecade'), data: decs.map(function (d) { const r = dec.get(d); return +(100 * r[1] / r[0]).toFixed(2); }), backgroundColor: COLORS[0], borderRadius: 4, maxBarThickness: 46 }] },
+            options: barOptions(t('dupXAxis'), '%', false)
+        }));
+    }
+
+    // --- vlny hlášení (ST-DBSCAN) ---
+    function isoDay(d) { return RC.dayToDate(d).toISOString().slice(0, 10); }
+    function runWaves() {
+        busy('rt-wave-run', true);
+        return ensureDups().then(function () {
+            const src = currentItems(), items = [];
+            let minDay = Infinity, maxDay = -Infinity;
+            for (let i = 0; i < src.length; i++) {
+                const it = src[i], d = dayOf(it);
+                if (d === null || it._dh === 1 || !(it.lat >= -90 && it.lat <= 90)) continue;
+                items.push(it);
+                if (d < minDay) minDay = d;
+                if (d > maxDay) maxDay = d;
+            }
+            if (!items.length) throw new Error('nodata');
+            setStatus(t('rtStatusWaves'));
+            const inp = { lat: Float32Array.from(items, function (it) { return it.lat; }), lon: Float32Array.from(items, function (it) { return it.lon; }),
+                day: Int32Array.from(items, function (it) { return it._rd; }), km: state.waveKm, days: state.waveDays, minPts: state.waveMin, minDay: minDay, maxDay: maxDay };
+            const compute = function () {
+                const W = RC.stDbscan(inp.lat, inp.lon, inp.day, inp);
+                return { labels: W.labels, waves: RC.waveSummaries(W, inp.lat, inp.lon, inp.day, inp) };
+            };
+            return inWorker('waves', inp, compute).then(function (R) {
+                setStatus('');
+                const run = ++state.waveRun, waves = R.waves;
+                const hadWave = state.waveShow !== null;
+                state.waveShow = null; state.waveInfo = null;
+                let inWaves = 0;
+                const places = new Map();
+                for (let i = 0; i < items.length; i++) {
+                    const it = items[i], c = R.labels[i];
+                    it._wr = run; it._wv = c;
+                    if (c < 0) continue;
+                    inWaves++;
+                    let m = places.get(c);
+                    if (!m) { m = new Map(); places.set(c, m); }
+                    const place = String(it.city || '').split(',')[0].replace(/\s*\(.*$/, '').trim().toLowerCase() + (it.state ? ', ' + String(it.state).toUpperCase() : (it.country ? ', ' + String(it.country).toUpperCase() : ''));
+                    m.set(place, (m.get(place) || 0) + 1);
+                }
+                waves.forEach(function (w) {
+                    let best = '', bn = 0;
+                    (places.get(w.id) || new Map()).forEach(function (c, p) { if (c > bn) { bn = c; best = p; } });
+                    w.place = best.replace(/(^|[\s-])([a-z])/g, function (x, a, b) { return a + b.toUpperCase(); });
+                });
+                const shown = waves.slice(0, 60), perYear = new Map();
+                waves.forEach(function (w) { const y = RC.dayToDate(w.dayMin).getUTCFullYear(); perYear.set(y, (perYear.get(y) || 0) + 1); });
+                const ratioText = function (w) { return w.ratio === Infinity ? t('waveNoBase') : (w.ratio === w.ratio ? fmt(w.ratio, w.ratio >= 10 ? 0 : 1) + '×' : '–'); };
+                let html = '<p class="rt-note">' + t('waveIntro')(state.waveMin, state.waveKm, state.waveDays) + '</p><div class="rt-cards">' + card(fmt(waves.length, 0), t('waveCardN')) +
+                    card(fmt(inWaves, 0), t('waveCardReports')) + card(fmt(100 * inWaves / items.length, 1) + ' %', t('waveCardShare')) + '</div>';
+                if (!waves.length) html += '<p class="rt-note"><strong>' + esc(t('waveNone')) + '</strong></p>';
+                else {
+                    html += '<h4>' + esc(t('waveHChart')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-wave"></canvas></div>' +
+                        '<h4>' + esc(t('waveHTable')(shown.length, waves.length)) + '</h4><table class="rt-table rt-table-left"><tr><th>#</th><th>' + esc(t('waveThPlace')) + '</th><th>' + esc(t('waveThFrom')) + '</th><th>' +
+                        esc(t('waveThDays')) + '</th><th>' + esc(t('waveThN')) + '</th><th>' + esc(t('waveThRadius')) + '</th><th>' + esc(t('waveThRatio')) + '</th><th></th></tr>';
+                    shown.forEach(function (w, k) {
+                        html += '<tr><td>' + (k + 1) + '</td><td>' + esc(w.place || '–') + '</td><td>' + isoDay(w.dayMin) + '</td><td>' + (w.dayMax - w.dayMin + 1) + '</td><td>' + fmt(w.n, 0) + '</td><td>' +
+                            fmt(w.radiusKm, 0) + ' km</td><td>' + esc(ratioText(w)) + '</td><td><button type="button" class="rt-wave-show" data-wave="' + w.id + '">' + esc(t('waveShow')) + '</button></td></tr>';
+                    });
+                    html += '</table>';
+                }
+                html += '<div class="rt-method"><p>' + t('waveCaveat') + '</p><p>' + t('waveMethod') + '</p></div>';
+                const csv = ['rank;place;first_day;last_day;days;reports;centre_lat;centre_lon;radius_km;usual_reports_in_same_period;ratio'];
+                waves.forEach(function (w, k) {
+                    csv.push([k + 1, String(w.place || '').replace(/;/g, ','), isoDay(w.dayMin), isoDay(w.dayMax), w.dayMax - w.dayMin + 1, w.n, w.lat.toFixed(3), w.lon.toFixed(3), w.radiusKm.toFixed(0),
+                        w.expected === w.expected ? w.expected.toFixed(3) : '', (w.ratio === w.ratio && w.ratio !== Infinity) ? w.ratio.toFixed(2) : ''].join(';'));
+                });
+                state.waveList = waves;
+                openModal(t('waveTitle'), html, { name: 'uap_waves_' + state.waveKm + 'km_' + state.waveDays + 'd_min' + state.waveMin + '.csv', lines: csv });
+                if (waves.length) {
+                    const years = Array.from(perYear.keys()).sort(function (a, b) { return a - b; }), labels = [];
+                    for (let y = years[0]; y <= years[years.length - 1]; y++) labels.push(y);
+                    state.charts.push(new Chart($('rt-chart-wave').getContext('2d'), {
+                        type: 'bar',
+                        data: { labels: labels.map(String), datasets: [{ label: t('waveYAxis'), data: labels.map(function (y) { return perYear.get(y) || 0; }), backgroundColor: COLORS[0], borderRadius: 2 }] },
+                        options: barOptions(t('waveXAxis'), t('waveYAxis'), false)
+                    }));
+                }
+                if (hadWave) { redrawMap(); updateLegend(); }
+            });
+        }).catch(noData).then(function () { busy('rt-wave-run', false); });
+    }
+    function showWave(id) {
+        const w = (state.waveList || []).filter(function (x) { return x.id === id; })[0], m = theMap();
+        if (!w) return;
+        state.waveShow = id;
+        state.waveInfo = (w.place ? w.place + ', ' : '') + isoDay(w.dayMin) + (w.dayMax > w.dayMin ? ' – ' + isoDay(w.dayMax) : '') + ' (' + fmt(w.n, 0) + ')';
+        closeModal();
+        redrawMap();
+        if (m) {
+            const dLat = Math.max(0.15, w.radiusKm / 111.19 * 1.2), dLon = dLat / Math.max(0.2, Math.cos(w.lat * Math.PI / 180));
+            m.fitBounds([[w.lat - dLat, w.lon - dLon], [w.lat + dLat, w.lon + dLon]], { maxZoom: 11 });
+        }
+        updateLegend();
+    }
+    function clearWave() { if (state.waveShow === null) return; state.waveShow = null; state.waveInfo = null; redrawMap(); updateLegend(); }
+
     // Započítá n testů a vrátí upozornění na opakované testování
     function countTestNote(n) { let k = 0; for (let i = 0; i < n; i++) k = countTest(); return t('tMulti')(k); }
 
@@ -1556,6 +1905,7 @@
             '.rt-v-more{border-color:#e53935;background:#ffebee;}.rt-v-less{border-color:#1e88e5;background:#e3f2fd;}.rt-v-weak{border-color:#fb8c00;background:#fff3e0;}' +
             '.rt-note{font-size:.88em;color:#444;}.rt-chart-box{position:relative;height:300px;}.rt-chart-polar{height:420px;}' +
             '.rt-table{border-collapse:collapse;margin:14px 0;font-size:.9em;}.rt-table th,.rt-table td{border:1px solid #ccc;padding:3px 12px;text-align:right;}.rt-table th{background:#eee;}' +
+            '.rt-wave-show,.rt-legend-btn{width:auto;flex:none;margin:0;font-size:.85em;padding:2px 8px;border:1px solid #257de0;border-radius:4px;background:#fff;color:#1b64be;cursor:pointer;white-space:nowrap;}.rt-wave-show:hover,.rt-legend-btn:hover{background:#cce3fd;}' +
             '.rt-table-wrap{overflow-x:auto;max-width:100%;}@media (max-width:600px){.rt-table{font-size:.8em;}.rt-table th,.rt-table td{padding:3px 6px;}}' +
             '.rt-method{font-size:.88em;background:#fffde7;border:1px solid #f0e68c;border-radius:6px;padding:8px 12px;margin-top:16px;}.rt-method p{margin:6px 0;}' +
             '@media (max-width:768px){#panel-research{left:50%;width:92%;max-width:400px;top:calc(var(--header-height,60px) + 10px);}#rt-modal{padding-top:20px;}.rt-chart-box{height:240px;}.rt-chart-polar{height:320px;}#rt-modal-head{flex-wrap:wrap;}}';
@@ -1593,6 +1943,18 @@
             '<label class="rt-check"><input type="checkbox" id="rt-near-show"><span data-translate-key="nearShow"></span></label>' +
             '<label for="rt-near-filter" data-translate-key="nearFilterLabel"></label><select id="rt-near-filter">' + opt('all', 'rtLightAll') + NEAR_ORDER.map(function (k) { return opt(String(k), 'nearBand_' + k); }).join('') + '</select>' +
             '<button id="rt-near-run" class="primary-button" data-translate-key="nearRun"></button>' +
+            '<h4 data-translate-key="rtSecQuality"></h4>' +
+            '<label for="rt-dup" data-translate-key="dupLabel"></label><select id="rt-dup">' + opt('all', 'dupAll') + opt('once', 'dupOnce') + opt('multi', 'dupMulti') + opt('hidden', 'dupHidden') + '</select>' +
+            '<button id="rt-dup-run" class="primary-button" data-translate-key="dupRun"></button>' +
+            '<label for="rt-info" data-translate-key="infoLabel"></label><select id="rt-info">' + opt('0', 'rtLightAll') + opt('2', 'info2') + opt('3', 'info3') + opt('4', 'info4') + opt('5', 'info5') + '</select>' +
+            '<label for="rt-feat" data-translate-key="featLabel"></label><select id="rt-feat">' + opt('all', 'rtLightAll') + opt('any', 'featAny') + opt('two', 'featTwo') +
+            RC.FEATURE_IDS.map(function (id, i) { return opt(String(i), 'feat_' + id); }).join('') + '</select>' +
+            '<button id="rt-feat-run" class="primary-button" data-translate-key="featRun"></button>' +
+            '<h4 data-translate-key="rtSecWave"></h4>' +
+            '<label for="rt-wave-min" data-translate-key="waveMinLabel"></label><select id="rt-wave-min"><option value="5" selected>5</option><option value="10">10</option><option value="20">20</option></select>' +
+            '<label for="rt-wave-km" data-translate-key="waveKmLabel"></label><select id="rt-wave-km"><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option></select>' +
+            '<label for="rt-wave-days" data-translate-key="waveDaysLabel"></label><select id="rt-wave-days">' + opt('1', 'waveD1') + opt('2', 'waveD2') + opt('7', 'waveD7') + '</select>' +
+            '<button id="rt-wave-run" class="primary-button" data-translate-key="waveRun"></button>' +
             '<h4 data-translate-key="rtSecQuake"></h4>' +
             '<label for="rt-quake-mag" data-translate-key="quakeMagLabel"></label><select id="rt-quake-mag">' + opt('4.5', 'quakeMag45') + opt('5.5', 'quakeMag55') + opt('6', 'quakeMag60') + opt('7', 'quakeMag70') + '</select>' +
             '<label for="rt-quake-km" data-translate-key="quakeKmLabel"></label><select id="rt-quake-km"><option value="50">50 km</option><option value="100" selected>100 km</option><option value="200">200 km</option><option value="300">300 km</option></select>' +
@@ -1670,6 +2032,26 @@
                 .catch(function () { self.value = 'all'; state.quakeFilter = 'all'; });
         });
         $('rt-quake-run').addEventListener('click', runQuakes);
+        $('rt-dup').addEventListener('change', function () {
+            const want = this.value, self = this;
+            if (want === 'all') { state.dupFilter = 'all'; redrawMap(); return; }
+            ensureDups().then(function () { state.dupFilter = want; redrawMap(); })
+                .catch(function () { self.value = 'all'; state.dupFilter = 'all'; });
+        });
+        $('rt-dup-run').addEventListener('click', runDups);
+        $('rt-info').addEventListener('change', function () { state.infoMin = +this.value; redrawMap(); });
+        $('rt-feat').addEventListener('change', function () { state.featFilter = this.value; redrawMap(); });
+        $('rt-feat-run').addEventListener('click', runFeatures);
+        $('rt-wave-days').value = '2';
+        $('rt-wave-min').addEventListener('change', function () { state.waveMin = +this.value; });
+        $('rt-wave-km').addEventListener('change', function () { state.waveKm = +this.value; });
+        $('rt-wave-days').addEventListener('change', function () { state.waveDays = +this.value; });
+        $('rt-wave-run').addEventListener('click', runWaves);
+        $('rt-modal-body').addEventListener('click', function (e) {
+            const b = e.target && e.target.closest ? e.target.closest('.rt-wave-show') : null;
+            if (b) showWave(+b.getAttribute('data-wave'));
+        });
+        document.addEventListener('click', function (e) { if (e.target && e.target.id === 'rt-wave-clear') clearWave(); });
         $('rt-rates-run').addEventListener('click', runRates);
         $('rt-mtn-run').addEventListener('click', runMountains);
         $('rt-sun-run').addEventListener('click', runSun);
@@ -1718,7 +2100,7 @@
     if (root.UAPLayers) root.UAPLayers.register(layer);
     root.RT = {
         state: state, layer: layer, ensureSun: ensureSun, ensureLaunches: ensureLaunches, ensureFlags: ensureFlags,
-        runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, ensureNear: ensureNear, runNear: runNear, ensureQuakes: ensureQuakes, runQuakes: runQuakes, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
+        runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, ensureNear: ensureNear, runNear: runNear, ensureQuakes: ensureQuakes, runQuakes: runQuakes, ensureDups: ensureDups, runDups: runDups, runFeatures: runFeatures, runWaves: runWaves, showWave: showWave, clearWave: clearWave, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
         eventsForTimeline: eventsForTimeline, fmt: fmt
     };
 
