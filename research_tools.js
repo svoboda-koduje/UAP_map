@@ -14,7 +14,8 @@
  *   - zemětřesení: počet hlášení po dnech kolem otřesu v okruhu,
  *   - kvalita záznamů: duplicity mezi archivy, úplnost údajů a znaky v popisu,
  *   - vlny hlášení: shluky v prostoru a čase (ST-DBSCAN),
- *   - polární záře: kdy a kde mohla být podle Kp vidět.
+ *   - polární záře: kdy a kde mohla být podle Kp vidět,
+ *   - sluneční erupce: počet hlášení po dnech kolem silných erupcí.
  *
  * Výpočty jsou v research_core.js (window.RC), těžký výpočet polohy Slunce
  * běží ve Web Workeru (research_worker.js). Na mapu se modul napojuje přes
@@ -28,7 +29,7 @@
     const RC = root.RC;
     if (!RC) { console.warn('Badatelské nástroje: chybí research_core.js'); return; }
 
-    const VERSION = '6';
+    const VERSION = '7';
     const DUP_DEFAULT = 'once';              // výchozí stav: každé hlášení se počítá jednou
     const COLORS = ['#257de0', '#f47230', '#00b894'];   // tři kategorické barvy (ověřené i pro barvoslepost)
     const NEUTRAL = '#9aa0a6';
@@ -199,8 +200,10 @@
             dupRun: 'Audit duplicit', rtStatusDups: 'Hledám duplicitní záznamy…',
             infoLabel: 'Úplnost údajů:', info2: 'Aspoň 2 z 5', info3: 'Aspoň 3 z 5', info4: 'Aspoň 4 z 5', info5: 'Všech 5',
             featLabel: 'Znaky v popisu:', featAny: 'Aspoň jeden znak', featTwo: 'Aspoň dva znaky', featRun: 'Přehled úplnosti a znaků',
-            feat_close: 'Blízko nebo na zemi', feat_beings: 'Bytosti', feat_effects: 'Fyzické účinky nebo stopy', feat_record: 'Radar, foto nebo video', feat_witness: 'Pilot, policie, armáda, více svědků', feat_motion: 'Neobvyklý pohyb', feat_structure: 'Stavba objektu (okna, kopule, kov)',
-            featNames: ['blízko nebo na zemi', 'bytosti', 'fyzické účinky nebo stopy', 'radar, foto nebo video', 'pilot, policie, armáda nebo více svědků', 'neobvyklý pohyb', 'stavba objektu (okna, kopule, kov)'],
+            feat_close: 'Blízko nebo na zemi', feat_beings: 'Bytosti', feat_effects: 'Fyzické účinky nebo stopy', feat_record: 'Radar, foto nebo video', feat_witness: 'Pilot, policie, armáda, více svědků', feat_motion: 'Neobvyklý pohyb', feat_structure: 'Stavba objektu (okna, kopule, kov)', feat_silent: 'Bez zvuku', feat_nowings: 'Bez křídel a viditelného pohonu', feat_transmedium: 'Vstup do vody nebo výstup z ní', feat_vanish: 'Náhlé zmizení',
+            featObs2: 'Aspoň 2 z 5 znaků „5 Observables“', featCardObs: 'má aspoň 2 z 5 znaků „5 Observables“',
+            featObsNote: '„5 Observables“ jsou zde znaky neobvyklý pohyb, bez zvuku, bez křídel a pohonu, voda a náhlé zmizení.',
+            featNames: ['blízko nebo na zemi', 'bytosti', 'fyzické účinky nebo stopy', 'radar, foto nebo video', 'pilot, policie, armáda nebo více svědků', 'neobvyklý pohyb', 'stavba objektu (okna, kopule, kov)', 'bez zvuku', 'bez křídel a viditelného pohonu', 'vstup do vody nebo výstup z ní', 'náhlé zmizení'],
             popInfo: 'Úplnost údajů', popInfoText: function (n, c) { return n + ' z 5, kategorie ' + c; }, popFeat: 'V popisu', popDup: 'Duplicity',
             popDupSame: 'dvojí záznam téhož hlášení (při počítání jednou se skryje)',
             popDupMulti: function (n, hidden) { return 'případ je ve ' + n + ' archivech' + (hidden ? ' (při počítání jednou se skryje)' : ''); },
@@ -229,7 +232,7 @@
             waveCardN: 'vln', waveCardReports: 'hlášení ve vlnách', waveCardShare: 'podíl hlášení ve vlnách', waveNone: 'S tímto nastavením se žádná vlna nenašla.',
             waveHChart: 'Počet vln podle roku začátku', waveXAxis: 'Rok', waveYAxis: 'Počet vln',
             waveHTable: function (a, b) { return a < b ? 'Největších ' + a + ' vln z ' + b + ' (všechny jsou v CSV)' : 'Nalezené vlny'; },
-            waveThPlace: 'Nejčastější místo', waveThFrom: 'Začátek', waveThDays: 'Dnů', waveThN: 'Hlášení', waveThRadius: 'Poloměr', waveThRatio: 'Proti obvyklému počtu', waveShow: 'Ukázat na mapě', waveNoBase: 'jinak žádná hlášení',
+            waveThPlace: 'Nejčastější místo', waveThFrom: 'Začátek', waveThDays: 'Dnů', waveThN: 'Hlášení', waveThRadius: 'Poloměr', waveThRatio: 'Proti obvyklému počtu', waveShow: 'Ukázat na mapě', wavePlay: 'Přehrát', waveNoBase: 'jinak žádná hlášení',
             waveLegend: 'Zobrazena vlna', waveClear: 'Zrušit',
             waveCaveat: '<strong>Omezení:</strong> vlna hlášení nemusí být vlna jevů. Vyvolá ji i jasný meteor, start rakety, ohňostroj nebo zpráva v médiích, po které lidé hlásí víc. Vlna se může řetězit: sousední hlášení na sebe navazují a celek je pak větší než zvolená vzdálenost.',
             waveMethod: '<strong>Metoda:</strong> shlukování ST-DBSCAN podle vzdálenosti a dne hlášení. Sloupec „proti obvyklému počtu“ dělí počet hlášení v okruhu vlny počtem, který ve stejném okruhu připadá na stejně dlouhé období v roce před vlnou a v roce po ní.',
@@ -247,6 +250,18 @@
             auroraCaveat: '<strong>Omezení:</strong> „mohla být vidět“ neznamená, že vidět byla (oblačnost, světla měst, Měsíc), ani že hlášení popisuje polární záři. Je to horní odhad. Geomagnetická šířka je dipólové přiblížení s přesností asi 1 až 2 stupně a Kp je průměr za tři hodiny pro celou Zemi.',
             auroraMethod: '<strong>Metoda:</strong> záře se počítá jako možná, když je Slunce aspoň 6° pod obzorem a geomagnetická šířka místa je nejvýš 4° pod hranicí, kam při daném Kp sahá záře v nadhlavníku (tabulka NOAA SWPC: Kp 0 = 66,5°, Kp 9 = 48,1°). Pro kontrolu souvislosti s Kp tato hlášení skryjte filtrem a spusťte rozbor v panelu Geomagnetická aktivita znovu.',
             srcKp: 'Index Kp: <a href="https://kp.gfz.de/en/" target="_blank" rel="noopener">GFZ Potsdam</a> (Matzka a kol. 2021, CC BY 4.0).',
+            // --- sluneční erupce ---
+            rtSecFlare: 'Sluneční erupce',
+            flareLabel: 'Erupce od třídy:', flareM5: 'M5 a silnější', flareX1: 'X1 a silnější', flareX5: 'X5 a silnější', flareRun: 'Hlášení kolem slunečních erupcí', rtStatusFlares: 'Načítám seznam slunečních erupcí…',
+            flareTitle: 'Hlášení kolem slunečních erupcí',
+            flareIntro: function (cls) { return 'Nástroj sečte hlášení po dnech kolem silných slunečních erupcí (od třídy ' + cls + ') a porovná je s běžnými dny u téže erupce. Počítá se z aktuálního výběru, bez ohledu na místo.'; },
+            flareCardN: 'erupcí ve srovnání', flareCardTop: 'nejsilnější erupce', flareCardReports: 'hlášení do 30 dnů od erupce',
+            flareHChart: 'Hlášení podle dne vůči erupci', flareXAxis: 'Dny od erupce',
+            flareWindows: ['3 dny před erupcí (kontrola)', 'Den erupce', '1 až 3 dny po erupci'],
+            flareGroups: ['Do 3 dnů od erupce', 'Srovnávací dny', 'Nepoužité dny'],
+            flareCaveat: '<strong>Omezení:</strong> rentgenové záření erupce zasáhne jen denní stranu Země a samo vidět není. Oblak částic dorazí za 1 až 3 dny a může vyvolat polární záři; tu přímo sleduje nástroj Polární záře. Silné erupce přicházejí ve skupinách a hlavně v letech slunečního maxima. Okno „3 dny před erupcí“ je kontrola: erupce v něm působit nemůže.',
+            flareMethod: function (base, lag, gap) { return '<strong>Metoda:</strong> pro každou erupci se hlášení sečtou po dnech od −' + lag + ' do +' + lag + '. Srovnávací dny jsou od erupce aspoň ' + base + ' dnů. Z erupcí bližších než ' + gap + ' dnů se bere jen nejsilnější. Interval vychází z náhodného výběru erupcí s vracením. Třídy ze starších družic (před GOES-16) jsou přepočtené na dnešní stupnici dělením 0,7, takže vyjdou vyšší než v dobových přehledech.'; },
+            srcFlare: function (d) { return 'Erupce: NOAA NCEI a NOAA SWPC (volné dílo), stav k ' + d + '.'; },
             srcLaunch: 'Starty raket: GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>), licence CC BY 4.0.'
         },
         en: {
@@ -407,8 +422,10 @@
             dupRun: 'Duplicate audit', rtStatusDups: 'Looking for duplicate records…',
             infoLabel: 'Completeness of data:', info2: 'At least 2 of 5', info3: 'At least 3 of 5', info4: 'At least 4 of 5', info5: 'All 5',
             featLabel: 'Features in the description:', featAny: 'At least one feature', featTwo: 'At least two features', featRun: 'Overview of completeness and features',
-            feat_close: 'Close or on the ground', feat_beings: 'Beings', feat_effects: 'Physical effects or traces', feat_record: 'Radar, photo or video', feat_witness: 'Pilot, police, military, several witnesses', feat_motion: 'Unusual motion', feat_structure: 'Structure (windows, dome, metal)',
-            featNames: ['close or on the ground', 'beings', 'physical effects or traces', 'radar, photo or video', 'pilot, police, military or several witnesses', 'unusual motion', 'structure (windows, dome, metal)'],
+            feat_close: 'Close or on the ground', feat_beings: 'Beings', feat_effects: 'Physical effects or traces', feat_record: 'Radar, photo or video', feat_witness: 'Pilot, police, military, several witnesses', feat_motion: 'Unusual motion', feat_structure: 'Structure (windows, dome, metal)', feat_silent: 'No sound', feat_nowings: 'No wings or visible propulsion', feat_transmedium: 'Entering or leaving water', feat_vanish: 'Sudden disappearance',
+            featObs2: 'At least 2 of the "5 Observables"', featCardObs: 'have at least 2 of the "5 Observables"',
+            featObsNote: 'The "5 Observables" here are the features unusual motion, no sound, no wings or propulsion, water and sudden disappearance.',
+            featNames: ['close or on the ground', 'beings', 'physical effects or traces', 'radar, photo or video', 'pilot, police, military or several witnesses', 'unusual motion', 'structure (windows, dome, metal)', 'no sound', 'no wings or visible propulsion', 'entering or leaving water', 'sudden disappearance'],
             popInfo: 'Completeness of data', popInfoText: function (n, c) { return n + ' of 5, category ' + c; }, popFeat: 'In the description', popDup: 'Duplicates',
             popDupSame: 'second record of the same report (hidden when counting once)',
             popDupMulti: function (n, hidden) { return 'the case is in ' + n + ' archives' + (hidden ? ' (hidden when counting once)' : ''); },
@@ -437,7 +454,7 @@
             waveCardN: 'waves', waveCardReports: 'reports in waves', waveCardShare: 'share of reports in waves', waveNone: 'No wave was found with these settings.',
             waveHChart: 'Number of waves by starting year', waveXAxis: 'Year', waveYAxis: 'Number of waves',
             waveHTable: function (a, b) { return a < b ? 'The ' + a + ' largest waves of ' + b + ' (all are in the CSV)' : 'Waves found'; },
-            waveThPlace: 'Most frequent place', waveThFrom: 'Start', waveThDays: 'Days', waveThN: 'Reports', waveThRadius: 'Radius', waveThRatio: 'Against the usual number', waveShow: 'Show on the map', waveNoBase: 'no other reports',
+            waveThPlace: 'Most frequent place', waveThFrom: 'Start', waveThDays: 'Days', waveThN: 'Reports', waveThRadius: 'Radius', waveThRatio: 'Against the usual number', waveShow: 'Show on the map', wavePlay: 'Play', waveNoBase: 'no other reports',
             waveLegend: 'Wave shown', waveClear: 'Cancel',
             waveCaveat: '<strong>Limitations:</strong> a wave of reports need not be a wave of phenomena. A bright meteor, a rocket launch, fireworks or a media story that makes people report more will cause one too. A wave can chain: neighbouring reports follow on from each other and the whole is then larger than the chosen distance.',
             waveMethod: '<strong>Method:</strong> ST-DBSCAN clustering by distance and day of the report. The column "against the usual number" divides the number of reports within the radius of the wave by the number that falls on an equally long period in the same radius in the year before the wave and the year after it.',
@@ -455,6 +472,18 @@
             auroraCaveat: '<strong>Limitations:</strong> "could be seen" does not mean it was seen (clouds, city lights, the Moon), nor that the report describes an aurora. It is an upper estimate. Geomagnetic latitude is a dipole approximation accurate to about 1 to 2 degrees, and Kp is a three-hour average for the whole Earth.',
             auroraMethod: '<strong>Method:</strong> an aurora counts as possible when the Sun is at least 6° below the horizon and the geomagnetic latitude of the place is at most 4° below the limit reached by the overhead aurora at the given Kp (NOAA SWPC table: Kp 0 = 66.5°, Kp 9 = 48.1°). To check the link with Kp, hide these reports with the filter and run the analysis in the Geomagnetic activity panel again.',
             srcKp: 'Kp index: <a href="https://kp.gfz.de/en/" target="_blank" rel="noopener">GFZ Potsdam</a> (Matzka et al. 2021, CC BY 4.0).',
+            // --- solar flares ---
+            rtSecFlare: 'Solar flares',
+            flareLabel: 'Flares of class:', flareM5: 'M5 and stronger', flareX1: 'X1 and stronger', flareX5: 'X5 and stronger', flareRun: 'Reports around solar flares', rtStatusFlares: 'Loading the list of solar flares…',
+            flareTitle: 'Reports around solar flares',
+            flareIntro: function (cls) { return 'The tool adds up reports by day around strong solar flares (class ' + cls + ' and above) and compares them with ordinary days around the same flare. It uses the current selection, regardless of place.'; },
+            flareCardN: 'flares in the comparison', flareCardTop: 'strongest flare', flareCardReports: 'reports within 30 days of a flare',
+            flareHChart: 'Reports by day relative to the flare', flareXAxis: 'Days from the flare',
+            flareWindows: ['3 days before the flare (control)', 'Day of the flare', '1 to 3 days after the flare'],
+            flareGroups: ['Within 3 days of the flare', 'Comparison days', 'Unused days'],
+            flareCaveat: '<strong>Limitations:</strong> the X-rays of a flare reach only the daylight side of the Earth and cannot be seen. The cloud of particles arrives 1 to 3 days later and can cause an aurora; the Aurora tool follows that directly. Strong flares come in groups and mostly in the years of solar maximum. The window "3 days before the flare" is a control: the flare cannot act in it.',
+            flareMethod: function (base, lag, gap) { return '<strong>Method:</strong> for each flare, reports are added up by day from −' + lag + ' to +' + lag + '. Comparison days are at least ' + base + ' days from the flare. Of flares closer than ' + gap + ' days, only the strongest is used. The interval comes from resampling flares with replacement. Classes from older satellites (before GOES-16) are converted to today\'s scale by dividing by 0.7, so they come out higher than in reports of the time.'; },
+            srcFlare: function (d) { return 'Flares: NOAA NCEI and NOAA SWPC (public domain), as of ' + d + '.'; },
             srcLaunch: 'Rocket launches: GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>), licence CC BY 4.0.'
         }
     };
@@ -491,7 +520,7 @@
         near: {}, nearBusy: {}, nearId: 'airports', nearFilter: 'all', nearShow: false, nearGroup: null, nearRenderer: null,
         quakes: null, quakeBusy: null, quakeMag: 4.5, quakeKm: 100, quakeFilter: 'all', quakeSel: null,
         dups: null, dupBusy: null, dupData: null, dupFilter: DUP_DEFAULT, infoMin: 0, featFilter: 'all',
-        kp: null, kpBusy: null, auroraFilter: 'all',
+        kp: null, kpBusy: null, auroraFilter: 'all', flares: null, flareBusy: null, flareMag: 100,
         waveKm: 50, waveDays: 2, waveMin: 5, waveRun: 0, waveShow: null, waveInfo: null, waveList: null
     };
 
@@ -640,7 +669,7 @@
         if (state.infoMin > 0 && !(it.info >= state.infoMin)) return false;
         if (state.featFilter !== 'all') {
             const m = featOf(it);
-            if (state.featFilter === 'any' ? !m : (state.featFilter === 'two' ? bitCount(m) < 2 : !(m & (1 << +state.featFilter)))) return false;
+            if (state.featFilter === 'any' ? !m : (state.featFilter === 'two' ? bitCount(m) < 2 : (state.featFilter === 'obs2' ? bitCount(m & RC.OBSERVABLE_MASK) < 2 : !(m & (1 << +state.featFilter))))) return false;
         }
         if (state.dupFilter !== 'all' && state.dups) {
             if (state.dupFilter === 'once' ? it._dh === 1 : (state.dupFilter === 'multi' ? !(it._dn >= 2) : it._dh !== 1)) return false;
@@ -1720,6 +1749,89 @@
         }).catch(noData).then(function () { busy('rt-aurora-run', false); });
     }
 
+    // --- sluneční erupce: hlášení po dnech kolem silných erupcí ---
+    const FLARE_LAG = 30, FLARE_BASE = 8, FLARE_GAP = 14;
+    const FLARE_WINDOWS = [[-3, -1], [0, 0], [1, 3]];
+
+    function ensureFlares() {
+        if (state.flares) return Promise.resolve(state.flares);
+        if (state.flareBusy) return state.flareBusy;
+        setStatus(t('rtStatusFlares'));
+        state.flareBusy = fetch('data/flares.json', { cache: 'no-cache' })
+            .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(function (json) { state.flares = RC.decodeFlares(json); state.flareBusy = null; setStatus(''); return state.flares; })
+            .catch(function (err) { state.flareBusy = null; setStatus(t('rtStatusErr'), true); console.warn('Badatelské nástroje: seznam erupcí se nepodařilo načíst:', err); throw err; });
+        return state.flareBusy;
+    }
+
+    function runFlares() {
+        busy('rt-flare-run', true);
+        return ensureFlares().then(function (F) {
+            const items = currentItems(), days = [];
+            let minDay = Infinity, maxDay = -Infinity;
+            for (let i = 0; i < items.length; i++) {
+                const d = dayOf(items[i]);
+                if (d === null || d < F.minDay - FLARE_LAG || d > F.maxDay + FLARE_LAG) continue;
+                days.push(d);
+                if (d < minDay) minDay = d;
+                if (d > maxDay) maxDay = d;
+            }
+            if (!days.length) throw new Error('nodata');
+            const hist = new Int32Array(maxDay - minDay + 1);
+            for (let i = 0; i < days.length; i++) hist[days[i] - minDay]++;
+            // erupce jen tam, kde hlášení pokrývají celé rozmezí dnů kolem nich
+            const sel = RC.selectFlares(F, { minMag: state.flareMag, gapDays: FLARE_GAP, minDay: Math.max(minDay, F.minDay) + FLARE_LAG, maxDay: Math.min(maxDay, F.maxDay) - FLARE_LAG });
+            if (!sel.length) throw new Error('nodata');
+            const E = RC.dayEpochCounts(hist, minDay, Array.from(sel, function (i) { return F.day[i]; }), FLARE_LAG), prof = RC.epochProfile(E);
+            let total = 0, top = sel[0];
+            for (let k = 0; k < prof.length; k++) total += prof[k];
+            for (let k = 0; k < sel.length; k++) if (F.mag[sel[k]] > F.mag[top]) top = sel[k];
+            if (!total) throw new Error('nodata');
+            const names = t('flareWindows'), rows = FLARE_WINDOWS.map(function (w, i) { return { name: names[i], w: w, r: RC.epochSummary(E, w[0], w[1], FLARE_BASE) }; });
+            const word = function (r) {
+                if (!(r.inBase >= 20) || r.nActive < 30 || r.lo !== r.lo) return t('lvWeak');
+                return t(r.lo > 1 ? 'lvMore' : (r.hi < 1 ? 'lvLess' : 'lvNone'));
+            };
+            const cls = RC.flareClass(state.flareMag).replace(/\.0$/, '');
+
+            let html = '<p class="rt-note">' + t('flareIntro')(cls) + '</p>' +
+                '<div class="rt-cards">' + card(fmt(sel.length, 0), t('flareCardN')) + card(esc(RC.flareClass(F.mag[top])) + ' <small>(' + isoDay(F.day[top]) + ')</small>', t('flareCardTop')) +
+                card(fmt(total, 0), t('flareCardReports')) + '</div>' +
+                '<h4>' + esc(t('flareHChart')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-flare"></canvas></div>' +
+                '<table class="rt-table rt-table-first"><tr><th>' + esc(t('quakeThWin')) + '</th><th>' + esc(t('quakeThObs')) + '</th><th>' + esc(t('quakeThExp')) + '</th><th>' +
+                esc(t('mtnThRatio')) + '</th><th>' + esc(t('quakeThVerdict')) + '</th></tr>';
+            rows.forEach(function (x) {
+                html += '<tr><td>' + esc(x.name) + '</td><td>' + fmt(x.r.inWin, 0) + '</td><td>' + fmt(x.r.expected, 1) + '</td><td>' +
+                    (x.r.ratio === x.r.ratio ? fmt(x.r.ratio, 2) + '× <small>(' + fmt(x.r.lo, 2) + '–' + fmt(x.r.hi, 2) + ')</small>' : '–') + '</td><td>' + esc(word(x.r)) + '</td></tr>';
+            });
+            html += '</table><p class="rt-note">' + countTestNote(rows.length) + '</p>' +
+                '<div class="rt-method"><p>' + t('flareCaveat') + '</p><p>' + t('flareMethod')(FLARE_BASE, FLARE_LAG, FLARE_GAP) + '</p><p>' + t('srcFlare')(F.meta.generated) + '</p></div>';
+
+            const csv = ['day_offset_from_flare;reports;group'];
+            for (let o = -FLARE_LAG; o <= FLARE_LAG; o++) csv.push(o + ';' + prof[o + FLARE_LAG] + ';' + (Math.abs(o) <= 3 ? 'window' : (Math.abs(o) >= FLARE_BASE ? 'baseline' : 'unused')));
+            csv.push('');
+            csv.push('window;reports;expected;ratio;ci95_low;ci95_high;flares;min_class');
+            rows.forEach(function (x) { csv.push([x.w[0] + '..' + x.w[1], x.r.inWin, x.r.expected.toFixed(2), x.r.ratio.toFixed(4), x.r.lo.toFixed(4), x.r.hi.toFixed(4), sel.length, cls].join(';')); });
+            csv.push('');
+            csv.push('flare_day;peak_ut;class');
+            for (let k = 0; k < sel.length; k++) { const i = sel[k]; csv.push(isoDay(F.day[i]) + ';' + ('0' + Math.floor(F.minute[i] / 60)).slice(-2) + ':' + ('0' + F.minute[i] % 60).slice(-2) + ';' + RC.flareClass(F.mag[i])); }
+            openModal(t('flareTitle'), html, { name: 'uap_flares_' + cls + '.csv', lines: csv });
+
+            const labels = [], groups = [[], [], []];
+            for (let o = -FLARE_LAG; o <= FLARE_LAG; o++) {
+                const g = Math.abs(o) <= 3 ? 0 : (Math.abs(o) >= FLARE_BASE ? 1 : 2);
+                labels.push(o > 0 ? '+' + o : String(o));
+                for (let k = 0; k < 3; k++) groups[k].push(k === g ? prof[o + FLARE_LAG] : null);
+            }
+            const gNames = t('flareGroups'), gColors = [COLORS[1], COLORS[0], NEUTRAL];
+            state.charts.push(new Chart($('rt-chart-flare').getContext('2d'), {
+                type: 'bar',
+                data: { labels: labels, datasets: groups.map(function (g, k) { return { label: gNames[k], data: g, backgroundColor: gColors[k], borderRadius: 2, grouped: false, barPercentage: 0.9, categoryPercentage: 1 }; }) },
+                options: barOptions(t('flareXAxis'), t('quakeYAxis'), true)
+            }));
+        }).catch(noData).then(function () { busy('rt-flare-run', false); });
+    }
+
     // --- duplicity mezi archivy ---
     function archName(it) { return it.src ? (it.src === 'UFOReportCtr' ? 'NUFORC' : it.src.replace(/\d+$/, '')) : null; }
 
@@ -1817,12 +1929,13 @@
     function runFeatures() {
         const items = currentItems();
         if (!items.length) { noData(new Error('nodata')); return; }
-        const n = items.length, fc = RC.FEATURE_IDS.map(function () { return 0; }), info = [0, 0, 0, 0, 0, 0], cat = { A: 0, B: 0, C: 0 }, byN = [0, 0, 0];
+        const n = items.length, fc = RC.FEATURE_IDS.map(function () { return 0; }), info = [0, 0, 0, 0, 0, 0], cat = { A: 0, B: 0, C: 0 }, byN = [0, 0, 0, 0];
         const dec = new Map();
         for (let i = 0; i < n; i++) {
             const it = items[i], m = featOf(it), c = bitCount(m);
             for (let k = 0; k < fc.length; k++) if (m & (1 << k)) fc[k]++;
             byN[Math.min(2, c)]++;
+            if (bitCount(m & RC.OBSERVABLE_MASK) >= 2) byN[3]++;
             if (it.info >= 0 && it.info <= 5) info[it.info]++;
             if (cat[it.category] !== undefined) cat[it.category]++;
             if (it.year > 0) {
@@ -1834,14 +1947,14 @@
         }
         const names = t('featNames'), decs = Array.from(dec.keys()).sort(function (a, b) { return a - b; }).filter(function (d) { return dec.get(d)[0] >= 100; });
         let html = '<p class="rt-note">' + t('featIntro') + '</p><div class="rt-cards">' + card(fmt(n, 0), t('rateCardN')) + card(fmt(100 * (byN[1] + byN[2]) / n, 1) + ' %', t('featCardAny')) +
-            card(fmt(100 * byN[2] / n, 1) + ' %', t('featCardTwo')) + '</div>' +
+            card(fmt(100 * byN[2] / n, 1) + ' %', t('featCardTwo')) + card(fmt(byN[3], 0) + ' <small>(' + fmt(100 * byN[3] / n, 1) + ' %)</small>', t('featCardObs')) + '</div>' +
             '<table class="rt-table rt-table-first"><tr><th>' + esc(t('featThName')) + '</th><th>' + esc(t('dupThN')) + '</th><th>' + esc(t('dupThShare')) + '</th></tr>';
         fc.forEach(function (c, k) { html += '<tr><td>' + esc(names[k]) + '</td><td>' + fmt(c, 0) + '</td><td>' + fmt(100 * c / n, 1) + ' %</td></tr>'; });
         html += '</table><h4>' + esc(t('featHInfo')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-info"></canvas></div>' +
             '<table class="rt-table rt-table-first"><tr><th>' + esc(t('featThCat')) + '</th><th>' + esc(t('dupThN')) + '</th><th>' + esc(t('dupThShare')) + '</th></tr>';
         ['A', 'B', 'C'].forEach(function (c, k) { html += '<tr><td>' + esc(t('featCats')[k]) + '</td><td>' + fmt(cat[c], 0) + '</td><td>' + fmt(100 * cat[c] / n, 1) + ' %</td></tr>'; });
         html += '</table><h4>' + esc(t('featHDecade')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-featdec"></canvas></div>' +
-            '<div class="rt-method"><p>' + t('featCaveat') + '</p><p>' + t('featMethod') + '</p></div>';
+            '<div class="rt-method"><p>' + t('featCaveat') + '</p><p>' + t('featMethod') + ' ' + t('featObsNote') + '</p></div>';
         const csv = ['feature;records;share'];
         fc.forEach(function (c, k) { csv.push(RC.FEATURE_IDS[k] + ';' + c + ';' + (c / n).toFixed(5)); });
         csv.push(''); csv.push('info_score;records'); info.forEach(function (c, k) { csv.push(k + ';' + c); });
@@ -1917,7 +2030,7 @@
                         esc(t('waveThDays')) + '</th><th>' + esc(t('waveThN')) + '</th><th>' + esc(t('waveThRadius')) + '</th><th>' + esc(t('waveThRatio')) + '</th><th></th></tr>';
                     shown.forEach(function (w, k) {
                         html += '<tr><td>' + (k + 1) + '</td><td>' + esc(w.place || '–') + '</td><td>' + isoDay(w.dayMin) + '</td><td>' + (w.dayMax - w.dayMin + 1) + '</td><td>' + fmt(w.n, 0) + '</td><td>' +
-                            fmt(w.radiusKm, 0) + ' km</td><td>' + esc(ratioText(w)) + '</td><td><button type="button" class="rt-wave-show" data-wave="' + w.id + '">' + esc(t('waveShow')) + '</button></td></tr>';
+                            fmt(w.radiusKm, 0) + ' km</td><td>' + esc(ratioText(w)) + '</td><td><button type="button" class="rt-wave-show" data-wave="' + w.id + '">' + esc(t('waveShow')) + '</button> <button type="button" class="rt-wave-play" data-wave="' + w.id + '">' + esc(t('wavePlay')) + '</button></td></tr>';
                     });
                     html += '</table>';
                 }
@@ -1942,18 +2055,34 @@
             });
         }).catch(noData).then(function () { busy('rt-wave-run', false); });
     }
-    function showWave(id) {
+    function showWave(id, noRedraw) {
         const w = (state.waveList || []).filter(function (x) { return x.id === id; })[0], m = theMap();
         if (!w) return;
         state.waveShow = id;
         state.waveInfo = (w.place ? w.place + ', ' : '') + isoDay(w.dayMin) + (w.dayMax > w.dayMin ? ' – ' + isoDay(w.dayMax) : '') + ' (' + fmt(w.n, 0) + ')';
         closeModal();
-        redrawMap();
+        if (!noRedraw) redrawMap();
         if (m) {
             const dLat = Math.max(0.15, w.radiusKm / 111.19 * 1.2), dLon = dLat / Math.max(0.2, Math.cos(w.lat * Math.PI / 180));
             m.fitBounds([[w.lat - dLat, w.lon - dLon], [w.lat + dLat, w.lon + dLon]], { maxZoom: 11 });
         }
         updateLegend();
+    }
+    // Vlna v přehrávači: krok po dnech, body se sčítají; filtr vlny zůstane zapnutý
+    function playWave(id) {
+        const w = (state.waveList || []).filter(function (x) { return x.id === id; })[0], TL = root.TimelinePro;
+        if (!w) return;
+        if (!TL || !$('tl-step') || !$('timeline-start-year')) { showWave(id); return; }
+        showWave(id, true);
+        const panel = $('panel-timeline');
+        if (panel && panel.style.display !== 'block' && panel.style.display !== 'flex' && typeof root.togglePanel === 'function') root.togglePanel('panel-timeline');
+        $('timeline-start-year').value = RC.dayToDate(w.dayMin).getUTCFullYear();
+        $('timeline-end-year').value = RC.dayToDate(w.dayMax).getUTCFullYear();
+        $('tl-step').value = 'day'; TL.state.step = 'day';
+        $('tl-mode').value = 'cumulative'; TL.state.mode = 'cumulative'; TL.state.cum = []; TL.state.cumPos = -1;
+        const box = $('tl-win-box'); if (box) box.style.display = 'none';
+        TL.pause(); TL.state.pos = -1; TL.state._resumeDay = null; TL.markDirty();
+        TL.seek(0);
     }
     function clearWave() { if (state.waveShow === null) return; state.waveShow = null; state.waveInfo = null; redrawMap(); updateLegend(); }
 
@@ -2023,7 +2152,7 @@
             '.rt-v-more{border-color:#e53935;background:#ffebee;}.rt-v-less{border-color:#1e88e5;background:#e3f2fd;}.rt-v-weak{border-color:#fb8c00;background:#fff3e0;}' +
             '.rt-note{font-size:.88em;color:#444;}.rt-chart-box{position:relative;height:300px;}.rt-chart-polar{height:420px;}' +
             '.rt-table{border-collapse:collapse;margin:14px 0;font-size:.9em;}.rt-table th,.rt-table td{border:1px solid #ccc;padding:3px 12px;text-align:right;}.rt-table th{background:#eee;}' +
-            '.rt-wave-show,.rt-legend-btn{width:auto;flex:none;margin:0;font-size:.85em;padding:2px 8px;border:1px solid #257de0;border-radius:4px;background:#fff;color:#1b64be;cursor:pointer;white-space:nowrap;}.rt-wave-show:hover,.rt-legend-btn:hover{background:#cce3fd;}' +
+            '.rt-wave-show,.rt-wave-play,.rt-legend-btn{width:auto;flex:none;margin:0;font-size:.85em;padding:2px 8px;border:1px solid #257de0;border-radius:4px;background:#fff;color:#1b64be;cursor:pointer;white-space:nowrap;}.rt-wave-show:hover,.rt-wave-play:hover,.rt-legend-btn:hover{background:#cce3fd;}' +
             '.rt-table-wrap{overflow-x:auto;max-width:100%;}@media (max-width:600px){.rt-table{font-size:.8em;}.rt-table th,.rt-table td{padding:3px 6px;}}' +
             '.rt-method{font-size:.88em;background:#fffde7;border:1px solid #f0e68c;border-radius:6px;padding:8px 12px;margin-top:16px;}.rt-method p{margin:6px 0;}' +
             '@media (max-width:768px){#panel-research{left:50%;width:92%;max-width:400px;top:calc(var(--header-height,60px) + 10px);}#rt-modal{padding-top:20px;}.rt-chart-box{height:240px;}.rt-chart-polar{height:320px;}#rt-modal-head{flex-wrap:wrap;}}';
@@ -2064,11 +2193,14 @@
             '<h4 data-translate-key="rtSecAurora"></h4>' +
             '<label for="rt-aurora" data-translate-key="auroraLabel"></label><select id="rt-aurora">' + opt('all', 'rtLightAll') + opt('only', 'auroraOnly') + opt('hide', 'auroraHide') + '</select>' +
             '<button id="rt-aurora-run" class="primary-button" data-translate-key="auroraRun"></button>' +
+            '<h4 data-translate-key="rtSecFlare"></h4>' +
+            '<label for="rt-flare-mag" data-translate-key="flareLabel"></label><select id="rt-flare-mag">' + opt('50', 'flareM5') + opt('100', 'flareX1') + opt('500', 'flareX5') + '</select>' +
+            '<button id="rt-flare-run" class="primary-button" data-translate-key="flareRun"></button>' +
             '<h4 data-translate-key="rtSecQuality"></h4>' +
             '<label for="rt-dup" data-translate-key="dupLabel"></label><select id="rt-dup">' + opt('all', 'dupAll') + opt('once', 'dupOnce') + opt('multi', 'dupMulti') + opt('hidden', 'dupHidden') + '</select>' +
             '<button id="rt-dup-run" class="primary-button" data-translate-key="dupRun"></button>' +
             '<label for="rt-info" data-translate-key="infoLabel"></label><select id="rt-info">' + opt('0', 'rtLightAll') + opt('2', 'info2') + opt('3', 'info3') + opt('4', 'info4') + opt('5', 'info5') + '</select>' +
-            '<label for="rt-feat" data-translate-key="featLabel"></label><select id="rt-feat">' + opt('all', 'rtLightAll') + opt('any', 'featAny') + opt('two', 'featTwo') +
+            '<label for="rt-feat" data-translate-key="featLabel"></label><select id="rt-feat">' + opt('all', 'rtLightAll') + opt('any', 'featAny') + opt('two', 'featTwo') + opt('obs2', 'featObs2') +
             RC.FEATURE_IDS.map(function (id, i) { return opt(String(i), 'feat_' + id); }).join('') + '</select>' +
             '<button id="rt-feat-run" class="primary-button" data-translate-key="featRun"></button>' +
             '<h4 data-translate-key="rtSecWave"></h4>' +
@@ -2167,6 +2299,9 @@
                 .catch(function () { self.value = 'all'; state.auroraFilter = 'all'; });
         });
         $('rt-aurora-run').addEventListener('click', runAurora);
+        $('rt-flare-mag').value = String(state.flareMag);
+        $('rt-flare-mag').addEventListener('change', function () { state.flareMag = +this.value; });
+        $('rt-flare-run').addEventListener('click', runFlares);
         $('rt-info').addEventListener('change', function () { state.infoMin = +this.value; redrawMap(); });
         $('rt-feat').addEventListener('change', function () { state.featFilter = this.value; redrawMap(); });
         $('rt-feat-run').addEventListener('click', runFeatures);
@@ -2177,8 +2312,8 @@
         $('rt-wave-days').addEventListener('change', function () { state.waveDays = +this.value; });
         $('rt-wave-run').addEventListener('click', runWaves);
         $('rt-modal-body').addEventListener('click', function (e) {
-            const b = e.target && e.target.closest ? e.target.closest('.rt-wave-show') : null;
-            if (b) showWave(+b.getAttribute('data-wave'));
+            const b = e.target && e.target.closest ? e.target.closest('.rt-wave-show,.rt-wave-play') : null;
+            if (b) (b.classList.contains('rt-wave-play') ? playWave : showWave)(+b.getAttribute('data-wave'));
         });
         document.addEventListener('click', function (e) { if (e.target && e.target.id === 'rt-wave-clear') clearWave(); });
         $('rt-rates-run').addEventListener('click', runRates);
@@ -2230,7 +2365,7 @@
     if (root.UAPLayers) root.UAPLayers.register(layer);
     root.RT = {
         state: state, layer: layer, ensureSun: ensureSun, ensureLaunches: ensureLaunches, ensureFlags: ensureFlags,
-        runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, ensureNear: ensureNear, runNear: runNear, ensureQuakes: ensureQuakes, runQuakes: runQuakes, ensureDups: ensureDups, runDups: runDups, ensureAurora: ensureAurora, runAurora: runAurora, runFeatures: runFeatures, runWaves: runWaves, showWave: showWave, clearWave: clearWave, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
+        runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, ensureNear: ensureNear, runNear: runNear, ensureQuakes: ensureQuakes, runQuakes: runQuakes, ensureDups: ensureDups, runDups: runDups, ensureAurora: ensureAurora, runAurora: runAurora, ensureFlares: ensureFlares, runFlares: runFlares, playWave: playWave, runFeatures: runFeatures, runWaves: runWaves, showWave: showWave, clearWave: clearWave, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
         eventsForTimeline: eventsForTimeline, fmt: fmt
     };
 

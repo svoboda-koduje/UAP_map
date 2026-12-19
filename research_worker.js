@@ -10,7 +10,7 @@
  *   "waves" = vlny hlášení (viz stDbscan a waveSummaries).
  * Číslo verze v adrese držet stejné jako u research_core.js v index.html.
  * ========================================================================== */
-importScripts('research_core.js?v=5');
+importScripts('research_core.js?v=6');
 
 self.onmessage = function (e) {
     const msg = e.data || {};

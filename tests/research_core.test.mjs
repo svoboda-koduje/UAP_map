@@ -315,7 +315,7 @@ const HOUR = 3600000;
 {
     const bit = id => 1 << RC.FEATURE_IDS.indexOf(id);
     const has = (text, id) => (RC.featureMask(text) & bit(id)) !== 0;
-    ok(RC.FEATURE_IDS.length === 7 && RC.featureMask('') === 0 && RC.featureMask('Bright light moving slowly east.') === 0, 'znaky: prázdný a běžný popis');
+    ok(RC.FEATURE_IDS.length === 11 && RC.featureMask('') === 0 && RC.featureMask('Bright light moving slowly east.') === 0, 'znaky: prázdný a běžný popis');
     ok(has('Object landed in a field 50 ft away', 'close') && has('Disc hovered over the road', 'close') && !has('A plane was flying at high altitude', 'close'), 'znaky: blízké setkání');
     ok(has('Two small humanoids near the craft', 'beings') && has('Saw a tall being', 'beings') && !has('It was being chased by jets', 'beings'), 'znaky: bytosti');
     ok(has('Car engine stopped and radio interference', 'effects') && has('Burned grass found next day', 'effects') && !has('It vanished without a trace, burning like a meteor', 'effects'), 'znaky: fyzické účinky');
@@ -384,6 +384,28 @@ const HOUR = 3600000;
     near(RC.dipolePole(1925)[0], 78.575, 1e-6, 'geomagnetický pól: mezi roky'); ok(RC.dipolePole(1850)[0] === 78.68 && RC.dipolePole(2030)[1] === -72.68, 'geomagnetický pól: mimo tabulku');
     near(RC.auroraLimit(0), 66.5, 1e-9, 'záře: hranice při Kp 0'); near(RC.auroraLimit(9), 48.1, 0.01, 'záře: hranice při Kp 9');
     ok(RC.auroraPossible(50, 9) && !RC.auroraPossible(50, 5) && RC.auroraPossible(-53, 5) && !RC.auroraPossible(53, 5, 0) && RC.auroraPossible(65, 0), 'záře: kde může být vidět');
+}
+
+// --- sluneční erupce a další znaky v popisu ---
+{
+    const bit = id => 1 << RC.FEATURE_IDS.indexOf(id), has = (text, id) => (RC.featureMask(text) & bit(id)) !== 0;
+    ok(has('The object made no sound at all', 'silent') && has('It was completely silent', 'silent') && !has('a loud humming sound', 'silent'), 'znaky: ticho');
+    ok(has('It had no wings and no visible means of propulsion', 'nowings') && !has('the wings were swept back', 'nowings'), 'znaky: bez křídel a pohonu');
+    ok(has('The disc rose out of the lake', 'transmedium') && has('it went into the ocean', 'transmedium') && !has('it came in from the ocean side', 'transmedium'), 'znaky: voda');
+    ok(has('Then it just vanished', 'vanish') && has('the light suddenly disappeared', 'vanish') && !has('it disappeared behind the trees', 'vanish'), 'znaky: zmizení');
+    ok(RC.OBSERVABLE_IDS.length === 5 && RC.OBSERVABLE_MASK === (bit('motion') | bit('silent') | bit('nowings') | bit('transmedium') | bit('vanish')), 'znaky: maska pěti znaků');
+
+    const F = RC.decodeFlares({ n: 6, last_day: '1900-12-31', generated: '2026-01-01', first_day: '1900-04-11',
+        day: [100, 103, 104, 150, 151, 300], minute: [10, 20, 30, 40, 50, 60], mag: [60, 250, 120, 100, 100, 55] });
+    ok(F.n === 6 && F.minDay === 100 && F.maxDay === 364 && F.mag[1] === 250, 'erupce: dekódování');
+    ok(RC.flareClass(50) === 'M5.0' && RC.flareClass(280) === 'X2.8' && RC.flareClass(1000) === 'X10.0', 'erupce: zápis třídy');
+    ok(Array.from(RC.selectFlares(F, { minMag: 50 })).join() === '1,3,5', 'erupce: výběr hlavních (silnější vyhrává, při shodě dřívější)');
+    ok(Array.from(RC.selectFlares(F, { minMag: 100 })).join() === '1,3' && Array.from(RC.selectFlares(F, { minMag: 50, gapDays: 0 })).length === 6, 'erupce: práh a vypnuté slučování');
+    ok(Array.from(RC.selectFlares(F, { minMag: 50, minDay: 120, maxDay: 200 })).join() === '3', 'erupce: omezení na období');
+    const hist = new Int32Array(20); hist[5] = 3; hist[6] = 1; hist[9] = 7;
+    const E = RC.dayEpochCounts(hist, 1000, [1005, 1009, 1019], 2);
+    ok(E.n === 3 && E.width === 5 && Array.from(E.counts).join() === '0,0,3,1,0,0,0,7,0,0,0,0,0,0,0', 'erupce: počty po dnech kolem události');
+    ok(Array.from(RC.epochProfile(E)).join() === '0,0,10,1,0', 'erupce: součet přes události');
 }
 
 console.log(passed + ' testů prošlo, ' + failed + ' selhalo');

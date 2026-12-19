@@ -911,9 +911,16 @@
         { id: 'record', re: /\b(radar|photo(s|graph|graphs|graphed)?|pictures? (were |was )?taken|(took|take|taken|has|have|got|shot|snapped) (a |some |several |many |the |two |three )?(pictures?|pics|video|footage)|video(s|taped|tape)?|film(ed)?|footage|on camera|camcorder|fotograf\w*|nato[čc]il\w*)/i },
         { id: 'witness', re: /\b(pilots?|air ?crews?|co-?pilot|flight crew|police(man|men)?|police officers?|officers?|sheriffs?|deput(y|ies)|troopers?|military|air force|usaf|raf|navy|army|coast guard|astronom(er|ers)|air traffic|(tower|radar|traffic) controllers?|(multiple|many|several|numerous|independent) (witnesses|observers)|\d+\+? (witnesses|observers)|(hundreds|thousands|dozens) of (people|witnesses|residents|persons|observers|motorists|spectators)|crowd|polici\w*|voj[aá]\w*)/i },
         { id: 'motion', re: /\b(right[- ]angle\w*|90[- ]degree|zig[- ]?zag\w*|instant(ly|aneous|aneously)? (acceler\w*|stop\w*|turn\w*|chang\w*|revers\w*|disappear\w*|vanish\w*)|(acceler\w*|stopped|vanished|disappeared|turned) instant(ly|aneously)|shot (off|away|up|straight up|out of sight)|accelerat\w* (rapidly|instantly|away|at)|(fantastic|incredible|impossible|tremendous|unbelievable|terrific|extreme) (speed|rate|velocity|acceleration)|high rate of speed|abrupt(ly)?|erratic(ally)?|darted|darting|stopped (suddenly|abruptly|dead|instantly)|sudden stops?|reversed (direction|course)|maneuver\w*|manoeuv\w*|cik ?cak\w*|prav[ýé]m? [úu]hl\w*)/i },
-        { id: 'structure', re: /\b(windows|(with|had|has|row of|lit|lighted|square|round) (a |\d+ )?windows?|portholes?|domes?|domed|cupola|metallic|metal|antennas?|antennae|(three|four|3|4|landing|tripod) legs|landing (gear|struts|pads)|hatch(es)?|fins|rivets?|seams?|structured|okn[ay]|kopul\w*|kovov\w*)/i }
+        { id: 'structure', re: /\b(windows|(with|had|has|row of|lit|lighted|square|round) (a |\d+ )?windows?|portholes?|domes?|domed|cupola|metallic|metal|antennas?|antennae|(three|four|3|4|landing|tripod) legs|landing (gear|struts|pads)|hatch(es)?|fins|rivets?|seams?|structured|okn[ay]|kopul\w*|kovov\w*)/i },
+        { id: 'silent', re: /\b(no (sound|noise)s?|(made|making|makes|emitted|heard|hear) no (sound|noise)|without (a |any )?(sound|noise)|silent(ly)?|soundless(ly)?|noiseless(ly)?|bezhlu[čc]n\w*|nehlu[čc]n\w*|bez zvuku)/i },
+        { id: 'nowings', re: /\b(no (visible )?(wings?|tail|exhaust|contrails?|vapor trails?|vapour trails?|means of propulsion|propulsion|engines?(?! (noise|sound))|rotors?|propellers?)|without (any )?(wings|a tail|exhaust|contrails?|engines?))\b/i },
+        { id: 'transmedium', re: /\b((into|out of|entered|emerged from|rose (up )?(out of|from)|came (up )?out of|dove into|dived into|plunged into|splashed into|beneath|under) the (water|ocean|sea|lake|river|bay)|under ?water|submerged|vyno[řr]il\w* se z|pod vodou)/i },
+        { id: 'vanish', re: /\b(vanish(ed|es|ing)?|blinked out|winked out|(just|simply|suddenly|instantly|abruptly) disappeared|disappeared (instantly|suddenly|abruptly|in an instant|into thin air|without a trace)|cloak(ed|ing)?|became invisible|turned invisible|n[áa]hle zmizel\w*)/i }
     ];
+    // Pět znaků podle seznamu „5 Observables“ (pohyb, ticho, bez křídel a pohonu, voda, zmizení)
+    const OBSERVABLE_IDS = ['motion', 'silent', 'nowings', 'transmedium', 'vanish'];
     const FEATURE_IDS = FEATURES.map(function (f) { return f.id; });
+    const OBSERVABLE_MASK = OBSERVABLE_IDS.reduce(function (m, id) { return m | (1 << FEATURE_IDS.indexOf(id)); }, 0);
     function featureMask(text) {
         if (!text) return 0;
         let m = 0;
@@ -1152,6 +1159,49 @@
         return Math.abs(magLat) >= auroraLimit(kp) - (margin === undefined ? 4 : margin);
     }
 
+    /* ---------- 11. sluneční erupce: hlášení kolem dne erupce ---------- */
+
+    // data/flares.json (viz flare_update.py): den od 1. 1. 1900, minuta maxima (UT), síla v desetinách třídy M
+    function decodeFlares(json) {
+        const p = String(json.last_day).split('-');
+        return { n: json.n, day: Int32Array.from(json.day), minute: Int16Array.from(json.minute), mag: Int32Array.from(json.mag),
+            minDay: json.day[0], maxDay: dayIndex(+p[0], +p[1], +p[2]), meta: { generated: json.generated, first: json.first_day, last: json.last_day } };
+    }
+    // M5,0 = 50 -> „M5.0“, X2,8 = 280 -> „X2.8“
+    function flareClass(mag) { return mag >= 100 ? 'X' + (mag / 100).toFixed(1) : 'M' + (mag / 10).toFixed(1); }
+    /* Výběr hlavních erupcí od síly minMag. Erupce se vynechá, pokud do gapDays dnů (před ní
+     * i po ní) je silnější nebo stejně silná erupce, která už vybraná je. Aktivní oblast dává
+     * erupce po sobě celé dny a stejná hlášení by se jinak počítala několikrát.
+     * opts: { minMag, gapDays = 14, minDay, maxDay }. Vrací indexy do F, podle času. */
+    function selectFlares(F, opts) {
+        opts = opts || {};
+        const minMag = opts.minMag || 0, gap = opts.gapDays === undefined ? 14 : opts.gapDays;
+        const minDay = opts.minDay === undefined ? -Infinity : opts.minDay, maxDay = opts.maxDay === undefined ? Infinity : opts.maxDay;
+        const cand = [];
+        for (let i = 0; i < F.n; i++) if (F.mag[i] >= minMag) cand.push(i);
+        cand.sort(function (a, b) { return (F.mag[b] - F.mag[a]) || (a - b); });
+        const kept = [];
+        for (let c = 0; c < cand.length; c++) {
+            const d = F.day[cand[c]];
+            let free = true;
+            for (let k = 0; k < kept.length; k++) if (Math.abs(F.day[kept[k]] - d) <= gap) { free = false; break; }
+            if (free) kept.push(cand[c]);
+        }
+        return Int32Array.from(kept.filter(function (i) { return F.day[i] >= minDay && F.day[i] <= maxDay; }).sort(function (a, b) { return (F.day[a] - F.day[b]) || (a - b); }));
+    }
+    /* Počty hlášení po dnech -L až +L kolem zadaných dnů. hist = počty hlášení po dnech,
+     * hist[0] je den day0. Výsledek má stejný tvar jako epochCounts (viz epochSummary). */
+    function dayEpochCounts(hist, day0, days, L) {
+        const width = 2 * L + 1, counts = new Int32Array(days.length * width);
+        for (let s = 0; s < days.length; s++) {
+            for (let k = 0; k < width; k++) {
+                const i = days[s] - L + k - day0;
+                if (i >= 0 && i < hist.length) counts[s * width + k] = hist[i];
+            }
+        }
+        return { counts: counts, width: width, L: L, n: days.length };
+    }
+
     return {
         MS_DAY: MS_DAY, EPOCH_1900: EPOCH_1900, STARLINK_FIRST_DAY: STARLINK_FIRST_DAY, LAUNCH_WINDOW: LAUNCH_WINDOW,
         EXPL_GROUPS: EXPL_GROUPS,
@@ -1169,6 +1219,8 @@
         epochCounts: epochCounts, epochProfile: epochProfile, epochSummary: epochSummary, quakeNear: quakeNear,
         FEATURE_IDS: FEATURE_IDS, featureMask: featureMask, infoScore: infoScore, categoryOf: categoryOf, textKey: textKey,
         findDuplicates: findDuplicates, stDbscan: stDbscan, waveSummaries: waveSummaries,
+        OBSERVABLE_IDS: OBSERVABLE_IDS, OBSERVABLE_MASK: OBSERVABLE_MASK,
+        decodeFlares: decodeFlares, flareClass: flareClass, selectFlares: selectFlares, dayEpochCounts: dayEpochCounts,
         decodeKp: decodeKp, kpAt: kpAt, dipolePole: dipolePole, geomagLat: geomagLat, auroraLimit: auroraLimit, auroraPossible: auroraPossible
     };
 });

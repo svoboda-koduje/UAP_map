@@ -6,6 +6,14 @@ Podklad: dokument „Návrh na rozšíření badatelských nástrojů UAP mapy�
 
 ## Stav zavedení
 
+**Fáze 5 (dokončení zbylých bodů návrhu) je hotová** (19. 12. 2026). Původní plán končil fází 4; fáze 5 doplňuje to, co z návrhu zbývalo:
+
+- Sluneční erupce (zbytek kroku 4.5): `flare_update.py` skládá seznam erupcí od třídy M5 z ročních přehledů NOAA NCEI (1975 až polovina 2017) a z denních přehledů NOAA SWPC (dál). Třídy ze starších družic jsou přepočtené na dnešní stupnici dělením 0,7. Nástroj sčítá hlášení po dnech kolem erupcí stejně jako u zemětřesení. Soubor `data/flares.json` se doplňuje měsíčně (`.github/workflows/aktualizace_erupci.yml`).
+- „5 Observables“: ke znakům v popisu přibyly čtyři (bez zvuku, bez křídel a pohonu, voda, náhlé zmizení) a filtr „aspoň 2 z 5“.
+- Vlnu hlášení lze přehrát po dnech v přehrávači.
+
+Z návrhu zůstává nezavedeno: Dst a Hpo, intenzita pole IGRF a Jihoatlantická anomálie, šelf a batymetrie, rozvodny a přenosová soustava, přibližovací sektory letišť, oblačnost a jasné planety. U přibližovacích sektorů a rozvoden na to nestačí přesnost polohy hlášení (středy obcí).
+
 **Fáze 0 a 1 jsou hotové** (větev `badatelske-nastroje`, 19. 12. 2026). Proti plánu se změnilo:
 
 - Krok 0.3: sdílený statistický test je nový (`RC.shiftTest`). Vrstva Kp si zatím nechává svůj vlastní, ověřený výpočet.
