@@ -520,7 +520,7 @@
         // změna kteréhokoli jiného filtru mapy => data přehrávače je třeba připravit znovu
         document.addEventListener('change', function (e) {
             const id = e.target && e.target.id;
-            if (id && /^(shape-filter|season-filter|timeofday-filter|show-cat-|kp-filter|kp-metric|kp-use-lon|country-filter|comment-search|rt-src|rt-expl|rt-sun|rt-launch)/.test(id)) markDirty();
+            if (id && /^(shape-filter|season-filter|timeofday-filter|show-cat-|kp-filter|kp-metric|kp-use-lon|country-filter|comment-search|rt-src|rt-expl|rt-sun|rt-launch|rt-light$)/.test(id)) markDirty();
         });
         document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.stepper-btn,#reset-filters,.reset-data-btn,.reset-analysis-btn,#apply-filters')) markDirty(); });
         if (typeof root.adjustTimelineYear === 'function') { const orig = root.adjustTimelineYear; root.adjustTimelineYear = function () { const r = orig.apply(this, arguments); markDirty(); return r; }; }

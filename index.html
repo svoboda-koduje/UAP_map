@@ -1502,6 +1502,8 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
                     <li><a href="https://github.com/richgel999/uap_resources" target="_blank" rel="noopener noreferrer">Richard Geldreich</a></li>
                     <li><a href="https://kp.gfz.de/en/" target="_blank" rel="noopener">GFZ Potsdam – Kp index</a> (Matzka et al. 2021, CC BY 4.0)</li>
                     <li><a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">GCAT – starty raket</a> (J. McDowell, CC BY 4.0)</li>
+                    <li><a href="https://doi.org/10.17026/dans-25g-gez3" target="_blank" rel="noopener">HYDE 3.2 – obyvatelstvo</a> (K. Klein Goldewijk, CC BY)</li>
+                    <li><a href="https://doi.org/10.6084/m9.figshare.9828827" target="_blank" rel="noopener">Noční svícení DMSP/VIIRS</a> (X. Li a kol., CC BY 4.0)</li>
                 </ul>
             </div>
         </details>
@@ -1837,7 +1839,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
         </span>
     </div>
     <!-- Výpočetní jádro badatelských nástrojů (rozbor polí v popisech, čas, Slunce, statistika) - viz research_core.js -->
-    <script src="research_core.js?v=1"></script>
+    <script src="research_core.js?v=2"></script>
     <script>
         // === REGISTR ANALYTICKÝCH VRSTEV ===
         // Každá vrstva (Kp index, badatelské nástroje…) se sem přihlásí a může přidat filtr,
@@ -1869,7 +1871,11 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
                     for (let i = 0; i < list.length; i++) if (list[i].colorModeActive && list[i].colorModeActive()) return list[i];
                     return null;
                 },
-                reset: function () { for (let i = 0; i < list.length; i++) if (list[i].resetFilter) list[i].resetFilter(); }
+                reset: function () { for (let i = 0; i < list.length; i++) if (list[i].resetFilter) list[i].resetFilter(); },
+                // Mapa oznámí, která data právě zobrazuje (např. pro mřížku hlášení na obyvatele)
+                notify: function (filtered) {
+                    for (let i = 0; i < list.length; i++) if (list[i].onDataShown) { try { list[i].onDataShown(filtered); } catch (e) { console.warn(e); } }
+                }
             };
         })();
 
@@ -2077,6 +2083,8 @@ function updateMapWithLoader(customAction = null, customText = null) {
                     <strong>Starty raket a Starlink:</strong> Označí hlášení, která časem a místem odpovídají startu rakety (do 1000 km a v okně od 30 minut před startem do 2 hodin po něm), a hlášení od května 2019, jejichž popis odpovídá řadě družic Starlink. Test ukáže, zda hlášení ve dnech po startech Starlinku přibývá.<br>
                     <strong>Kulturní a mediální události:</strong> Do grafů počtu hlášení po letech a do časové osy přehrávače se kreslí značky událostí (filmy, články, slyšení v Kongresu), které mohly počet hlášení ovlivnit.<br>
                     <strong>Významnost časových podmínek:</strong> V přehrávači lze u podmínek úplněk, nov, meteorické roje, víkendy a dny ohňostrojů otestovat, zda je v takových dnech hlášení více, než odpovídá náhodě.<br>
+                    <strong>Obyvatelstvo:</strong> Kde žije víc lidí, tam je víc hlášení. Mřížka přes mapu proto umí vedle počtu hlášení ukázat i hlášení na 100 000 obyvatel. Barevná škála se řídí výřezem mapy a kliknutí na buňku ukáže podrobnosti. Žebříček seřadí státy, státy USA, provincie Kanady a státy Austrálie podle hlášení na obyvatele. Nástroj Pohoří porovná podíl hlášení v horách s podílem obyvatel, kteří tam žijí.<br>
+                    <strong>Noční svícení:</strong> Každému místu se přiřadí úroveň nočního svícení z družicových dat (tma, slabé, střední, silné). Podle ní lze filtrovat a rozbor ukáže, zda z tmavších míst přichází víc hlášení, než odpovídá počtu obyvatel.<br>
                     Souvislost v čase ani místě sama o sobě nic nedokazuje. Při mnoha testech vyjde některý „významně“ jen náhodou.</p>
 
                     <h4>8. Panel: 📡 Live News/Aktuální zprávy</h4>
@@ -2553,6 +2561,8 @@ Používáním webu UAP/UFO MAPA souhlasíte s tím, že budete vázáni těmito
                     <strong>Rocket launches and Starlink:</strong> Marks reports that match a rocket launch in time and place (within 1000 km and from 30 minutes before the launch to 2 hours after it), and reports since May 2019 whose description matches a row of Starlink satellites. A test shows whether reports increase on the days after Starlink launches.<br>
                     <strong>Cultural and media events:</strong> Charts of reports by year and the player timeline show markers of events (films, articles, congressional hearings) that may have influenced the number of reports.<br>
                     <strong>Significance of time conditions:</strong> In the player, the conditions full moon, new moon, meteor showers, weekends and fireworks dates can be tested for whether such days have more reports than chance would give.<br>
+                    <strong>Population:</strong> Where more people live, there are more reports. The grid over the map can therefore show reports per 100,000 inhabitants as well as the plain count. The colour scale follows the map view and a click on a cell shows the details. The ranking orders countries, US states, Canadian provinces and Australian states by reports per inhabitant. The Mountains tool compares the share of reports in mountain ranges with the share of inhabitants living there.<br>
+                    <strong>Night lights:</strong> Each location gets a level of night lighting from satellite data (dark, weak, medium, strong). You can filter by it, and the analysis shows whether darker places send more reports than their population would give.<br>
                     An association in time or place proves nothing by itself. With many tests, some will come out “significant” by chance alone.</p>
 
                     <h4>8. Panel: 📡 Live News</h4>
@@ -4153,6 +4163,8 @@ function loadDataWithPapaParse() {
                         
                         // Záchranná brzda pro USA
                         if (finalCountryCode === 'usa' || finalCountryCode === 'united states') finalCountryCode = 'us';
+                        // Záznamy z USA a Kanady s délkou bez znaménka minus (jinak se kreslí do Asie)
+                        if (window.RC) { const fixedLon = window.RC.fixLongitude(finalCountryCode, lat, lon); if (fixedLon !== null) lon = fixedLon; }
 
                         const category_val = columns[12] ? columns[12].trim() : 'Neanalyzováno';
 
@@ -4930,6 +4942,7 @@ function updateMarkers(data, skipFilters = false) {
     const filteredData = skipFilters ? data : applyAllFilters(data);
 
     window.currentlyFilteredData = filteredData; // Uložit pro analýzy
+    window.UAPLayers.notify(filteredData);
 
     // 2. VYKRESLOVÁNÍ
     let viewMode = 'markers';
@@ -9139,8 +9152,8 @@ Odpověz česky, stručně a formou odrážek.`;
 <!-- Analytická vrstva: geomagnetická aktivita (Kp index) - viz kp_layer.js, kp_update.py, kp_data.json -->
 <script src="kp_layer.js?v=4"></script>
 <!-- Badatelské nástroje: zdroj a vysvětlení, Slunce a denní doba, starty raket a Starlink, kulturní události -->
-<script src="research_tools.js?v=1"></script>
+<script src="research_tools.js?v=2"></script>
 <!-- Rozšířený badatelský přehrávač (krok rok/měsíc/den, kumulace, časové podmínky vč. Kp, časová osa) -->
-<script src="timeline_pro.js?v=2"></script>
+<script src="timeline_pro.js?v=3"></script>
 </body>
 </html>

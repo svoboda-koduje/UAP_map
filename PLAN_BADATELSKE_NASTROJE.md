@@ -13,7 +13,16 @@ Podklad: dokument „Návrh na rozšíření badatelských nástrojů UAP mapy�
 - Krok 1.4: zdrojem startů je katalog GCAT (J. McDowell, CC BY 4.0). Vedle orbitálních startů obsahuje i vojenské balistické starty s apogeem nad 100 km.
 - Navíc: oprava kódů zemí u katalogových záznamů (Kanada se počítala k Číně) a oprava filtru regionů (státy USA se pletly se zeměmi).
 
-Nové soubory: `research_core.js`, `research_tools.js`, `research_worker.js`, `launch_update.py`, `data/launches.json`, `data/culture_events.json`, `tests/research_core.test.mjs`, `.github/workflows/aktualizace_startu.yml`.
+**Fáze 2 je hotová** (19. 12. 2026). Proti plánu se změnilo:
+
+- Krok 2.1: zdrojem obyvatelstva je HYDE 3.2.1 (mřížka 5', roky 1940 až 2017), ne GHSL ani GPW. HYDE pokrývá celé období databáze a stačí z něj stáhnout 50 MB.
+- Krok 2.2: přepočet na obyvatele je samostatná mřížka přes mapu a žebříček států, ne přepínač u stávající heatmapy. Heatmapa pracuje s body a na obyvatele ji přepočítat nejde.
+- Krok 2.4: místo atlasu jasu oblohy (Falchi 2016, licence jen pro nekomerční užití) jsou použita družicová data nočního svícení Li a kol. (CC BY 4.0, rok 2013).
+- Navíc: oprava zeměpisné délky bez znaménka u 3 300 záznamů z USA a Kanady, posunutých sloupců u Austrálie a Kanady a kódu NI (Severní Irsko).
+
+Soubory fáze 2: `population_update.py`, `data/population.json`, `data/light.json`. Skript se spouští ručně, vyžaduje `numpy`, `inflate64` a `pillow`.
+
+Nové soubory fází 0 a 1: `research_core.js`, `research_tools.js`, `research_worker.js`, `launch_update.py`, `data/launches.json`, `data/culture_events.json`, `tests/research_core.test.mjs`, `.github/workflows/aktualizace_startu.yml`.
 
 Testy jádra: `node tests/research_core.test.mjs`
 

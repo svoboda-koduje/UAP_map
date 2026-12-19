@@ -43,6 +43,14 @@ const HOUR = 3600000;
     ok(ca && ca.country === 'us' && ca.state === 'ca', 'posunuté sloupce: Kalifornie');
     ok(g('DE', '', 52.5, 13.4) === null && g('IN', '', 28.6, 77.2) === null, 'DE a IN mimo USA zůstávají Německo a Indie');
     ok(g('FR', '', 48.9, 2.3) === null && g('GB', '', 51.5, -0.1) === null, 'FR a GB se nemění');
+    const nsw = g('NSW', 'SYDNEY', -33.9, 151.2), on = g('ON', 'HWY 401', 42.98, -81.25);
+    ok(nsw && nsw.country === 'au' && nsw.state === 'nsw', 'posunuté sloupce: Nový Jižní Wales');
+    ok(on && on.country === 'ca' && on.state === 'on', 'posunuté sloupce: Ontario');
+    ok(g('NI', 'LONDONDERRY', 55, -7.31).country === 'gb' && g('NI', '', 12.1, -86.3) === null, 'NI: Severní Irsko vs. Nikaragua');
+    ok(g('NSW', '', 51.5, -0.1) === null && g('ON', '', -33.9, 151.2) === null, 'kód státu mimo svou zemi se nemění');
+    ok(RC.fixLongitude('ca', 49.27, 123.09) === -123.09 && RC.fixLongitude('us', 42.3, 71.1) === -71.1, 'délka bez znaménka: Vancouver, Boston');
+    ok(RC.fixLongitude('us', 52.0, 175.0) === null && RC.fixLongitude('us', -27.7, 121.6) === null, 'délka: Aleuty a jižní polokoule se nemění');
+    ok(RC.fixLongitude('gb', 51.5, 0.1) === null && RC.fixLongitude('ca', 49.27, -123.09) === null && RC.fixLongitude('china', 40, 116) === null, 'délka: jiné země a správné hodnoty se nemění');
 }
 
 // --- 3. čas ---------------------------------------------------------------------
@@ -162,6 +170,104 @@ const HOUR = 3600000;
     ok(RC.trainLike('Probably Starlink'), 'vláček: starlink');
     ok(!RC.trainLike('Single bright light hovering, then shot off at incredible speed'), 'vláček: jedno světlo ne');
     ok(!RC.trainLike('Triangle with three lights'), 'vláček: trojúhelník ne');
+}
+
+// --- 7. obyvatelstvo a prostorové srovnání ------------------------------------------
+{
+    // Zkušební mřížka 10° × 10° (36 × 18 buněk), jedna země, dvě epochy
+    const nx = 36, ny = 18, res = 10;
+    const stored = [];                       // řádek 4 (50°-40° s. š.), sloupce 18..27 (0°-100° v. d.)
+    for (let c = 18; c < 28; c++) stored.push(4 * nx + c);
+    const mask = new Uint8Array(Math.ceil(nx * ny / 8));
+    stored.forEach(i => { mask[i >> 3] |= 1 << (i & 7); });
+    const enc = arr => Buffer.from(new Uint8Array(Uint16Array.from(arr).buffer)).toString('base64');
+    const logp = v => Math.round(1000 * Math.log10(v + 1));
+    const pop1 = stored.map((_, k) => (k < 2 ? 100000 : 10000));     // první dvě buňky jsou "města"
+    const pop2 = pop1.map(v => v * 2);
+    const json = { res, nx, ny, epochs: [1950, 2000], mask: Buffer.from(mask).toString('base64'),
+        pop: [enc(pop1.map(logp)), enc(pop2.map(logp))], iso: enc(stored.map(() => 840)), isoCodes: { 840: 'us' }, countries: { us: [280000, 560000] },
+        regions: { 'us:ny': { name: 'New York', pop: [1000, 3000] } },
+        layers: { mountains: Buffer.from(Uint8Array.from(stored.map((_, k) => (k === 9 ? 255 : (k === 8 ? 51 : 0))))).toString('base64') } };
+    const P = RC.decodePopulation(json);
+    ok(P.n === 10 && P.epochs.length === 2, 'mřížka: počet buněk');
+    near(P.pop[0][0], 100000, 300, 'mřížka: počet obyvatel po dekódování');
+    ok(RC.cellOf(P, 45, 5) === 0 && RC.cellOf(P, 45, 95) === 9 && RC.cellOf(P, 45, -5) === -1 && RC.cellOf(P, 0, 0) === -1, 'mřížka: buňka podle souřadnic');
+    ok(RC.cellOf(P, 91, 0) === -1 && RC.cellOf(P, NaN, 0) === -1, 'mřížka: neplatné souřadnice');
+    const b = RC.cellBounds(P, 0);
+    ok(b[0] === 40 && b[1] === 0 && b[2] === 50 && b[3] === 10, 'mřížka: hranice buňky');
+    const w = RC.epochWeights(P, 1975);
+    near(w[0], 0.5, 1e-9, 'váhy epoch: uprostřed'); 
+    ok(RC.epochWeights(P, 1900)[0] === 1 && RC.epochWeights(P, 2020)[1] === 1, 'váhy epoch: mimo rozsah krajní epocha');
+    const rw = RC.rangeWeights(P, 1950, 2000);
+    near(rw[0] + rw[1], 1, 1e-9, 'váhy období dávají 1'); near(rw[0], 0.5, 1e-9, 'váhy období: symetrické období');
+    near(RC.popWeighted(P, 0, w), 150000, 500, 'obyvatelé buňky v roce 1975');
+    near(RC.countryPopWeighted(P, 'us', w), 420000, 1e-6, 'obyvatelé země v roce 1975');
+    near(RC.regionPopWeighted(P, 'us:ny', w), 2000, 1e-9, 'obyvatelé regionu v roce 1975');
+    ok(P.isoCodes[P.iso[0]] === 'us' && P.regions['us:ny'].name === 'New York', 'mřížka: kódy zemí a regiony');
+    near(P.layers.mountains[9], 1, 1e-9, 'vrstva: celá buňka'); near(P.layers.mountains[8], 0.2, 1e-6, 'vrstva: pětina obyvatel buňky');
+    const yh = RC.yearHistWeights(P, new Map([[1950, 1], [2000, 3]]));
+    near(yh[0], 0.25, 1e-9, 'váhy podle let hlášení (Map)'); near(RC.yearHistWeights(P, { 1975: 10 })[1], 0.5, 1e-9, 'váhy podle let hlášení (objekt)');
+    ok(RC.yearHistWeights(P, new Map())[1] === 1, 'váhy bez hlášení: poslední epocha');
+    const pi = RC.poissonInterval(100);
+    near(pi[0], 81.36, 0.1, 'Poissonův interval: dolní mez pro 100'); near(pi[1], 121.63, 0.1, 'Poissonův interval: horní mez pro 100');
+    near(RC.poissonInterval(0)[1], 3.689, 1e-9, 'Poissonův interval: nula událostí');
+
+    // Sledovaná oblast = první dvě buňky (města). Žije v nich 200 000 z 280 000 obyvatel = 71,4 %.
+    const frac = new Float32Array(P.n); frac[0] = 1; frac[1] = 1;
+    const rnd = RC.mulberry32(11);
+    const cum = []; let acc = 0; pop1.forEach(v => { acc += v; cum.push(acc); });
+    const drawCell = () => { const x = rnd() * acc; return cum.findIndex(c => x < c); };
+    const cellsPop = [], cellsFlat = [], years = [];
+    for (let i = 0; i < 4000; i++) { cellsPop.push(drawCell()); cellsFlat.push(Math.floor(rnd() * 10)); years.push(1950 + Math.floor(rnd() * 50)); }
+    const a = RC.spatialCompare(P, frac, Int32Array.from(cellsPop), years);
+    near(a.expShare, 200000 / 280000, 0.002, 'srovnání: očekávaný díl podle obyvatel');
+    near(a.ratio, 1, 0.05, 'srovnání: hlášení rozložená podle obyvatel dávají poměr 1');
+    const u = RC.spatialCompare(P, frac, Int32Array.from(cellsFlat), years);
+    near(u.obsShare, 0.2, 0.03, 'srovnání: rovnoměrně po buňkách = pětina ve městech');
+    ok(u.ratio < 0.4, 'srovnání: rovnoměrné rozložení je proti obyvatelům ve městech nedostatek');
+    const all = RC.spatialCompare(P, frac, Int32Array.from(cellsPop.map(() => 0)), years);
+    ok(all.ratio > 1.3 && all.nCells === 1 && RC.spatialVerdict(all) === 'weak', 'srovnání: jediná buňka nestačí na závěr');
+    const out = RC.spatialCompare(P, frac, Int32Array.from([-1, -1, 0]), [1960, 1960, 1960]);
+    ok(out.nOutside === 2 && out.nUsed === 1, 'srovnání: hlášení mimo mřížku se vynechají');
+    // srovnání uvnitř čtverců 10°: každá buňka je vlastní oblast, takže nic nelze porovnat (poměr 1)
+    const t = RC.spatialCompare(P, frac, Int32Array.from(cellsFlat), years, { tile: 10 });
+    near(t.ratio, 1, 1e-9, 'srovnání po čtvercích: buňka sama se sebou dává poměr 1');
+    // přesný test bodu: v "městských" buňkách leží v oblasti jen polovina hlášení
+    const half = Uint8Array.from(cellsPop.map((c, j) => (c < 2 && j % 2 === 0 ? 1 : 0)));
+    const h = RC.spatialCompare(P, frac, Int32Array.from(cellsPop), years, { inside: half });
+    near(h.ratio, 0.5, 0.05, 'srovnání: s přesným testem bodu rozhoduje poloha hlášení');
+    const again = RC.spatialCompare(P, frac, Int32Array.from(cellsPop), years);
+    ok(again.lo === a.lo && again.hi === a.hi && a.lo <= a.ratio && a.ratio <= a.hi, 'srovnání: interval je opakovatelný a obsahuje odhad');
+
+    // noční svícení: délkové kódování a třída v místě (zkušební mřížka 10°: 36 sloupců, řádky 3 až 5)
+    const run = RC.rleDecode(Uint8Array.from([4, 65, 255, 69, 0, 128]), 78);
+    ok(run.slice(0, 5).join('') === '00000' && run[5] === 1 && run[6] === 1 && run[7] === 3 && run[76] === 3 && run[77] === 2, 'RLE: krátké i dlouhé běhy');
+    const lightCells = new Uint8Array(36 * 3); lightCells[36 + 18] = 3; lightCells[36 + 19] = 1;      // řádek 4 (50°-40° s. š.), 0°-20° v. d.
+    const rleBytes = []; for (const v of lightCells) rleBytes.push(v << 6);
+    const u8 = arr => Buffer.from(Uint8Array.from(arr)).toString('base64');
+    const Lg = RC.decodeLight({ nx: 36, row0: 3, rows: 3, res: 10, year: 2013, breaks: [8, 30, 55], cells: 10, rle: u8(rleBytes),
+        shares: [u8(stored.map((_, k) => (k === 1 ? 255 : 0))), u8(stored.map(() => 0)), u8(stored.map((_, k) => (k === 0 ? 204 : 0)))] }, P);
+    ok(Lg.aligned && Lg.cls.length === 108, 'svícení: dekódování a shoda s populační mřížkou');
+    ok(RC.lightClass(Lg, 45, 5) === 3 && RC.lightClass(Lg, 45, 15) === 1 && RC.lightClass(Lg, 45, 25) === 0, 'svícení: třída v místě');
+    ok(RC.lightClass(Lg, 85, 5) === 0 && RC.lightClass(Lg, NaN, 5) === -1, 'svícení: mimo rastr tma, neplatné souřadnice -1');
+    near(Lg.shares[3][0], 0.8, 1e-6, 'svícení: podíl obyvatel ve třídě 3'); near(Lg.shares[0][0], 0.2, 1e-6, 'svícení: zbytek připadá na tmu');
+    ok(Lg.shares[0][1] === 0 && Lg.shares[0][5] === 1, 'svícení: součet podílů je 1');
+    ok(!RC.decodeLight({ nx: 36, row0: 3, rows: 3, res: 10, cells: 9, rle: u8(rleBytes), shares: [u8([0]), u8([0]), u8([0])] }, P).aligned, 'svícení: jiný počet buněk se pozná');
+
+    // bod v polygonu: čtverec 0..20 × 40..50 s dírou 5..10 × 42..48
+    const gj = { features: [
+        { properties: { kind: 'a' }, geometry: { type: 'Polygon', coordinates: [[[0, 40], [20, 40], [20, 50], [0, 50], [0, 40]], [[5, 42], [10, 42], [10, 48], [5, 48], [5, 42]]] } },
+        { properties: { kind: 'b' }, geometry: { type: 'MultiPolygon', coordinates: [[[[60, 40], [70, 40], [70, 45], [60, 45], [60, 40]]]] } },
+        { properties: { kind: 'x' }, geometry: { type: 'Point', coordinates: [0, 0] } } ] };
+    const idx = RC.buildPolygonIndex(gj);
+    ok(idx.length === 2, 'polygony: bod se přeskočí');
+    ok(RC.pointInIndex(idx, 45, 2) && !RC.pointInIndex(idx, 45, 7) && RC.pointInIndex(idx, 42, 65) && !RC.pointInIndex(idx, 47, 65) && !RC.pointInIndex(idx, 30, 2), 'polygony: uvnitř, v díře, mimo');
+    ok(RC.buildPolygonIndex(gj, f => f.properties.kind === 'b').length === 1, 'polygony: výběr prvků');
+    const many = RC.pointsInIndex({ index: idx, lat: Float32Array.from([45, 45, 45, NaN, 30]), lon: Float32Array.from([2, 7, 2, 0, 2]) });
+    ok(many.join('') === '10100', 'polygony: dávkový test bodů');
+    const fr = RC.cellFractions(P, idx, 10);
+    near(fr[0], 1 - 0.3, 0.02, 'díl buňky v polygonu: čtverec s dírou'); near(fr[1], 1, 1e-9, 'díl buňky: celá uvnitř');
+    near(fr[6], 0.5, 0.02, 'díl buňky: polovina'); ok(fr[3] === 0, 'díl buňky: mimo');
 }
 
 console.log(passed + ' testů prošlo, ' + failed + ' selhalo');

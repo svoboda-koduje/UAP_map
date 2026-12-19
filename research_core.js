@@ -13,6 +13,7 @@
  *   4. poloha Slunce (výška nad obzorem, doba od západu)
  *   5. statistický test "pozorováno vs. očekáváno" (kruhový posun v měsíci)
  *   6. starty raket a Starlink
+ *   7. obyvatelstvo a prostorové srovnání (mřížka, bod v polygonu)
  * ========================================================================== */
 (function (root, factory) {
     'use strict';
@@ -105,10 +106,22 @@
             return { country: '' };             // jiná země Střední Ameriky: raději "neznámá" než Kanada
         }
         if (THREE_LETTER[c]) return { country: THREE_LETTER[c] };
+        if (c === 'NI' && lat > 53.5 && lat < 56) return { country: 'gb' };            // Severní Irsko, ne Nikaragua
         // posunuté sloupce: ve sloupci "země" je kód státu USA a souřadnice leží v USA
         const low = c.toLowerCase();
         if (c.length === 2 && c !== 'US' && US_ZONES[low] && inUsBox(lat, lon)) return { country: 'us', state: low };
+        // totéž pro státy Austrálie a provincie Kanady
+        if (AU_STATES[low] && lat > -45 && lat < -9 && lon > 110 && lon < 155) return { country: 'au', state: low };
+        if (CA_PROVINCES[low] && lat > 41 && lat < 84 && lon > -142 && lon < -52) return { country: 'ca', state: low };
         return null;
+    }
+
+    // Část záznamů z USA a Kanady má zeměpisnou délku bez znaménka minus (kreslí se pak do Asie).
+    // Vrátí opravenou délku, nebo null, když oprava není na místě. country = výsledný kód země.
+    function fixLongitude(country, lat, lon) {
+        if (!(lon > 0) || (country !== 'us' && country !== 'ca')) return null;
+        const ok = country === 'us' ? inUsBox(lat, -lon) : (lat > 41 && lat < 84 && -lon > -142 && -lon < -52);
+        return ok ? -lon : null;
     }
 
     // =========================================================================
@@ -445,14 +458,303 @@
     const TRAIN_RE = /starlink|string of (?:lights|pearls|stars|dots|objects)|(?:line|row|train|chain|trail|procession|convoy) of (?:\w+ ){0,2}(?:lights|stars|dots|objects|orbs|satellites|craft)|(?:lights|stars|dots|objects|orbs|satellites) (?:\w+ ){0,3}in a (?:\w+ )?(?:straight )?(?:line|row)|single file|one after (?:another|the other)|following each other|řad[auyě] světel|světla v řadě|vláček/i;
     function trainLike(text) { return !!text && TRAIN_RE.test(text); }
 
+    // =========================================================================
+    // 7. OBYVATELSTVO A PROSTOROVÉ SROVNÁNÍ
+    // =========================================================================
+    function b64ToBytes(b64) {
+        const bin = atob(b64), out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+    }
+    function bytesToU16(bytes) {
+        const out = new Uint16Array(bytes.length >> 1);
+        for (let i = 0; i < out.length; i++) out[i] = bytes[2 * i] | (bytes[2 * i + 1] << 8);
+        return out;
+    }
+
+    /* Populační mřížka (data/population.json, viz population_update.py).
+     * Buňky jdou po řádcích od severozápadu. Uložené jsou jen buňky s obyvateli;
+     * "mask" je bitová maska všech buněk, "pop" hodnoty round(1000 * log10(obyvatel + 1)). */
+    function decodePopulation(json) {
+        const nx = json.nx, ny = json.ny, mask = b64ToBytes(json.mask);
+        const cellIdx = new Int32Array(nx * ny).fill(-1);
+        const cells = [];
+        for (let i = 0; i < nx * ny; i++) if (mask[i >> 3] & (1 << (i & 7))) { cellIdx[i] = cells.length; cells.push(i); }
+        const n = cells.length;
+        const pop = json.pop.map(function (b64) {
+            const u = bytesToU16(b64ToBytes(b64)), f = new Float64Array(n);
+            for (let i = 0; i < n; i++) f[i] = Math.pow(10, u[i] / 1000) - 1;
+            return f;
+        });
+        const countries = {};
+        Object.keys(json.countries || {}).forEach(function (k) { countries[k] = Float64Array.from(json.countries[k]); });
+        const layers = {};      // díl obyvatel buňky žijící v dané oblasti (0..1), např. layers.mountains
+        Object.keys(json.layers || {}).forEach(function (k) {
+            const u = b64ToBytes(json.layers[k]), f = new Float32Array(n);
+            for (let i = 0; i < n; i++) f[i] = u[i] / 255;
+            layers[k] = f;
+        });
+        const regions = {};     // státy USA, provincie Kanady, státy Austrálie: { name, pop: [...] }
+        Object.keys(json.regions || {}).forEach(function (k) { regions[k] = { name: json.regions[k].name, pop: Float64Array.from(json.regions[k].pop) }; });
+        return {
+            res: json.res, nx: nx, ny: ny, n: n, epochs: json.epochs.slice(), cellIdx: cellIdx, cells: Int32Array.from(cells),
+            pop: pop, iso: bytesToU16(b64ToBytes(json.iso)), isoCodes: json.isoCodes || {}, countries: countries, regions: regions, layers: layers,
+            meta: { source: json.source, licence: json.licence }
+        };
+    }
+
+    /* Noční svícení (data/light.json, viz population_update.py): třídy 0-3 v mřížce 5'
+     * (délkově kódované) a podíl obyvatel buněk populační mřížky ve třídách 1-3. */
+    function rleDecode(bytes, total) {
+        const out = new Uint8Array(total);
+        let pos = 0, i = 0;
+        while (i < bytes.length && pos < total) {
+            const b = bytes[i++], cls = b >> 6;
+            let len = (b & 63) + 1;
+            if ((b & 63) === 63) { len = (bytes[i] | (bytes[i + 1] << 8)) + 1; i += 2; }
+            if (cls) out.fill(cls, pos, Math.min(total, pos + len));
+            pos += len;
+        }
+        return out;
+    }
+    function decodeLight(json, P) {
+        const n = json.cells, shares = [new Float32Array(n)];
+        for (let k = 0; k < 3; k++) {
+            const u = b64ToBytes(json.shares[k]), f = new Float32Array(n);
+            for (let i = 0; i < n; i++) f[i] = u[i] / 255;
+            shares.push(f);
+        }
+        for (let i = 0; i < n; i++) shares[0][i] = Math.max(0, 1 - shares[1][i] - shares[2][i] - shares[3][i]);
+        return {
+            nx: json.nx, row0: json.row0, rows: json.rows, res: json.res, year: json.year, breaks: json.breaks,
+            cls: rleDecode(b64ToBytes(json.rle), json.nx * json.rows), shares: shares,
+            aligned: !P || P.n === n, meta: { source: json.source, licence: json.licence }
+        };
+    }
+    // Třída nočního svícení v místě (0 tma, 1 slabé, 2 střední, 3 silné), -1 pro neplatné souřadnice.
+    function lightClass(Lg, lat, lon) {
+        if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)) return -1;
+        const r = Math.floor((90 - lat) / Lg.res + 1e-9) - Lg.row0;
+        let c = Math.floor((lon + 180) / Lg.res + 1e-9);
+        if (c >= Lg.nx) c = Lg.nx - 1;
+        if (r < 0 || r >= Lg.rows) return 0;        // mimo rastr (polární oblasti) je tma
+        return Lg.cls[r * Lg.nx + c];
+    }
+
+    // Index buňky (v poli uložených buněk) pro souřadnice, nebo -1 (moře, neobydleno).
+    function cellOf(P, lat, lon) {
+        if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)) return -1;
+        let r = Math.floor((90 - lat) / P.res), c = Math.floor((lon + 180) / P.res);
+        if (r >= P.ny) r = P.ny - 1; if (c >= P.nx) c = P.nx - 1;
+        return P.cellIdx[r * P.nx + c];
+    }
+    // Hranice buňky: [jih, západ, sever, východ]
+    function cellBounds(P, i) {
+        const flat = P.cells[i], r = Math.floor(flat / P.nx), c = flat % P.nx;
+        return [90 - (r + 1) * P.res, -180 + c * P.res, 90 - r * P.res, -180 + (c + 1) * P.res];
+    }
+
+    // Váhy epoch pro daný rok (lineární interpolace mezi sousedními epochami, mimo rozsah krajní epocha).
+    function epochWeights(P, year) {
+        const E = P.epochs, w = new Float64Array(E.length);
+        if (year <= E[0]) { w[0] = 1; return w; }
+        if (year >= E[E.length - 1]) { w[E.length - 1] = 1; return w; }
+        let i = 0; while (E[i + 1] < year) i++;
+        const f = (year - E[i]) / (E[i + 1] - E[i]);
+        w[i] = 1 - f; w[i + 1] = f;
+        return w;
+    }
+    // Průměrné váhy epoch přes roky yMin..yMax (pro průměrný počet obyvatel za období).
+    function rangeWeights(P, yMin, yMax) {
+        const w = new Float64Array(P.epochs.length);
+        let n = 0;
+        for (let y = yMin; y <= yMax; y++) { const e = epochWeights(P, y); for (let k = 0; k < w.length; k++) w[k] += e[k]; n++; }
+        if (n) for (let k = 0; k < w.length; k++) w[k] /= n;
+        return w;
+    }
+    function popWeighted(P, i, w) { let s = 0; for (let k = 0; k < w.length; k++) if (w[k]) s += w[k] * P.pop[k][i]; return s; }
+    function countryPopWeighted(P, code, w) {
+        const c = P.countries[code]; if (!c) return NaN;
+        let s = 0; for (let k = 0; k < w.length; k++) if (w[k]) s += w[k] * c[k]; return s;
+    }
+    function regionPopWeighted(P, key, w) {
+        const c = P.regions[key]; if (!c) return NaN;
+        let s = 0; for (let k = 0; k < w.length; k++) if (w[k]) s += w[k] * c.pop[k]; return s;
+    }
+    // Váhy epoch podle let hlášení: years = Map nebo objekt { rok: počet hlášení }.
+    // Dává "počet obyvatel v době, kdy hlášení vznikala".
+    function yearHistWeights(P, hist) {
+        const w = new Float64Array(P.epochs.length);
+        let n = 0;
+        const add = function (cnt, y) { const e = epochWeights(P, +y); for (let k = 0; k < w.length; k++) w[k] += cnt * e[k]; n += cnt; };
+        if (hist instanceof Map) hist.forEach(add); else Object.keys(hist).forEach(function (y) { add(hist[y], y); });
+        if (n) for (let k = 0; k < w.length; k++) w[k] /= n; else w[w.length - 1] = 1;
+        return w;
+    }
+    // 95% interval pro počet událostí (Poisson, Byarova aproximace). Vrací [dolní, horní].
+    function poissonInterval(n) {
+        if (!(n > 0)) return [0, 3.689];
+        const lo = n * Math.pow(1 - 1 / (9 * n) - 1.96 / (3 * Math.sqrt(n)), 3);
+        const m = n + 1, hi = m * Math.pow(1 - 1 / (9 * m) + 1.96 / (3 * Math.sqrt(m)), 3);
+        return [Math.max(0, lo), hi];
+    }
+
+    /* Srovnání "pozorováno vs. očekáváno podle obyvatelstva" pro libovolnou oblast.
+     *
+     * P:      populační mřížka
+     * frac:   Float32Array(P.n), jaký díl buňky leží v oblasti (0..1)
+     * cells:  Int32Array, index buňky každého hlášení (-1 = mimo mřížku, vynechá se)
+     * years:  rok každého hlášení
+     * opts.tile:   velikost srovnávací oblasti ve stupních; 0 = srovnává se uvnitř celé země
+     * opts.inside: Uint8Array, 1 = hlášení leží v oblasti (přesný test bodu). Bez něj se
+     *              hlášení započte dílem své buňky (frac).
+     *
+     * Nulová hypotéza: uvnitř srovnávací oblasti (země, nebo čtverce tile × tile stupňů v zemi)
+     * jsou hlášení rozložena stejně jako obyvatelé. Očekávaný díl v oblasti je tedy díl
+     * obyvatel srovnávací oblasti, kteří v ní žijí. Jednotkou pro odhad nejistoty je buňka
+     * mřížky (bootstrap přes buňky), takže shluky hlášení z jednoho města nezužují interval. */
+    function spatialCompare(P, frac, cells, years, opts) {
+        opts = opts || {};
+        const tile = opts.tile || 0, nE = P.epochs.length, insideArr = opts.inside || null;
+        const tilesPerRow = tile ? Math.ceil(360 / tile) : 1;
+        // srovnávací oblast každé buňky
+        const stratum = new Int32Array(P.n);
+        for (let i = 0; i < P.n; i++) {
+            let s = P.iso[i];
+            if (tile) {
+                const b = cellBounds(P, i);
+                s = s * 100000 + Math.floor((90 - (b[0] + b[2]) / 2) / tile) * tilesPerRow + Math.floor(((b[1] + b[3]) / 2 + 180) / tile);
+            }
+            stratum[i] = s;
+        }
+        // podíl obyvatel srovnávací oblasti žijících ve sledované oblasti, pro každou epochu
+        const tot = new Map(), inside = new Map();
+        for (let i = 0; i < P.n; i++) {
+            const s = stratum[i];
+            let a = tot.get(s), b = inside.get(s);
+            if (!a) { a = new Float64Array(nE); b = new Float64Array(nE); tot.set(s, a); inside.set(s, b); }
+            for (let k = 0; k < nE; k++) { const p = P.pop[k][i]; a[k] += p; b[k] += p * frac[i]; }
+        }
+        const wCache = new Map();
+        const obsCell = new Float64Array(P.n), expCell = new Float64Array(P.n), cntCell = new Float64Array(P.n);
+        let nUsed = 0, nOutside = 0;
+        for (let j = 0; j < cells.length; j++) {
+            const i = cells[j];
+            if (i < 0) { nOutside++; continue; }
+            const y = years[j];
+            let w = wCache.get(y); if (!w) { w = epochWeights(P, y); wCache.set(y, w); }
+            const a = tot.get(stratum[i]), b = inside.get(stratum[i]);
+            let num = 0, den = 0;
+            for (let k = 0; k < nE; k++) if (w[k]) { num += w[k] * b[k]; den += w[k] * a[k]; }
+            if (!(den > 0)) { nOutside++; continue; }
+            obsCell[i] += insideArr ? insideArr[j] : frac[i]; expCell[i] += num / den; cntCell[i]++; nUsed++;
+        }
+        const used = [];
+        let O = 0, E = 0;
+        for (let i = 0; i < P.n; i++) if (cntCell[i]) { used.push(i); O += obsCell[i]; E += expCell[i]; }
+        // bootstrap přes buňky
+        const nBoot = opts.nBoot || 1000, rnd = mulberry32(opts.seed || 20261220), ratios = new Float64Array(nBoot);
+        for (let b = 0; b < nBoot; b++) {
+            let o = 0, e = 0;
+            for (let q = 0; q < used.length; q++) { const i = used[Math.floor(rnd() * used.length)]; o += obsCell[i]; e += expCell[i]; }
+            ratios[b] = e > 0 ? o / e : NaN;
+        }
+        const sorted = Array.from(ratios).filter(function (x) { return x === x; }).sort(function (a, b) { return a - b; });
+        const q = function (p) { return sorted.length ? sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(p * (sorted.length - 1))))] : NaN; };
+        return {
+            nUsed: nUsed, nOutside: nOutside, nCells: used.length, observed: O, expected: E,
+            obsShare: nUsed ? O / nUsed : NaN, expShare: nUsed ? E / nUsed : NaN,
+            ratio: E > 0 ? O / E : NaN, lo: q(0.025), hi: q(0.975)
+        };
+    }
+    // 'weak' (málo dat), 'more', 'less', 'none' podle toho, zda 95% interval poměru obsahuje 1
+    function spatialVerdict(r) {
+        if (!(r.expected >= 5) || !(r.nUsed - r.expected >= 5) || r.nCells < 30) return 'weak';
+        if (r.lo > 1) return 'more';
+        if (r.hi < 1) return 'less';
+        return 'none';
+    }
+
+    // --- bod v polygonu (GeoJSON Polygon / MultiPolygon) ---
+    function ringContains(ring, x, y) {
+        let inside = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+            if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+        }
+        return inside;
+    }
+    function polygonContains(poly, x, y) {
+        if (!ringContains(poly[0], x, y)) return false;
+        for (let h = 1; h < poly.length; h++) if (ringContains(poly[h], x, y)) return false;   // díra
+        return true;
+    }
+    // Připraví polygony s jejich obálkami. filter(feature) -> true/false vybere prvky.
+    function buildPolygonIndex(geojson, filter) {
+        const out = [];
+        (geojson && geojson.features ? geojson.features : []).forEach(function (f) {
+            if (!f || !f.geometry || (filter && !filter(f))) return;
+            const g = f.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : (g.type === 'MultiPolygon' ? g.coordinates : []);
+            polys.forEach(function (poly) {
+                if (!poly || !poly[0] || poly[0].length < 3) return;
+                let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+                poly[0].forEach(function (p) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; });
+                out.push({ poly: poly, x0: x0, y0: y0, x1: x1, y1: y1 });
+            });
+        });
+        return out;
+    }
+    function pointInIndex(idx, lat, lon) {
+        for (let i = 0; i < idx.length; i++) {
+            const e = idx[i];
+            if (lon < e.x0 || lon > e.x1 || lat < e.y0 || lat > e.y1) continue;
+            if (polygonContains(e.poly, lon, lat)) return true;
+        }
+        return false;
+    }
+    // Test mnoha bodů najednou (pro Web Worker). Stejné souřadnice se počítají jen jednou.
+    function pointsInIndex(input) {
+        const lat = input.lat, lon = input.lon, idx = input.index, out = new Uint8Array(lat.length), cache = new Map();
+        for (let i = 0; i < lat.length; i++) {
+            const a = lat[i], b = lon[i];
+            if (!(a >= -90 && a <= 90 && b >= -180 && b <= 180)) continue;
+            const key = Math.round((a + 90) * 1e4) * 1e7 + Math.round((b + 180) * 1e4);
+            let v = cache.get(key);
+            if (v === undefined) { v = pointInIndex(idx, a, b) ? 1 : 0; cache.set(key, v); }
+            out[i] = v;
+        }
+        return out;
+    }
+    // Jaký díl každé buňky mřížky leží v polygonech (odhad ze sub × sub bodů v buňce).
+    function cellFractions(P, idx, sub) {
+        sub = sub || 3;
+        const frac = new Float32Array(P.n);
+        for (let i = 0; i < P.n; i++) {
+            const b = cellBounds(P, i);
+            let any = false;
+            for (let k = 0; k < idx.length; k++) { const e = idx[k]; if (!(b[3] < e.x0 || b[1] > e.x1 || b[2] < e.y0 || b[0] > e.y1)) { any = true; break; } }
+            if (!any) continue;
+            let hit = 0;
+            for (let a = 0; a < sub; a++) for (let c = 0; c < sub; c++) {
+                if (pointInIndex(idx, b[0] + (a + 0.5) * P.res / sub, b[1] + (c + 0.5) * P.res / sub)) hit++;
+            }
+            frac[i] = hit / (sub * sub);
+        }
+        return frac;
+    }
+
     return {
         MS_DAY: MS_DAY, EPOCH_1900: EPOCH_1900, STARLINK_FIRST_DAY: STARLINK_FIRST_DAY, LAUNCH_WINDOW: LAUNCH_WINDOW,
         EXPL_GROUPS: EXPL_GROUPS,
-        parseMeta: parseMeta, explGroup: explGroup, fixCatalogGeo: fixCatalogGeo,
+        parseMeta: parseMeta, explGroup: explGroup, fixCatalogGeo: fixCatalogGeo, fixLongitude: fixLongitude,
         parseDt: parseDt, dayIndex: dayIndex, dayToDate: dayToDate,
         zoneFor: zoneFor, zoneOffsetMs: zoneOffsetMs, localToUt: localToUt,
         sunInfo: sunInfo, sunAltitude: sunAltitude, sunClass: sunClass, dayClassFractions: dayClassFractions, sunBatch: sunBatch,
         mulberry32: mulberry32, shiftTest: shiftTest, verdictOf: verdictOf,
-        decodeLaunches: decodeLaunches, findLaunch: findLaunch, daysSinceStarlink: daysSinceStarlink, haversineKm: haversineKm, trainLike: trainLike
+        decodeLaunches: decodeLaunches, findLaunch: findLaunch, daysSinceStarlink: daysSinceStarlink, haversineKm: haversineKm, trainLike: trainLike,
+        decodePopulation: decodePopulation, decodeLight: decodeLight, lightClass: lightClass, rleDecode: rleDecode, cellOf: cellOf, cellBounds: cellBounds, epochWeights: epochWeights, rangeWeights: rangeWeights,
+        popWeighted: popWeighted, countryPopWeighted: countryPopWeighted, regionPopWeighted: regionPopWeighted,
+        yearHistWeights: yearHistWeights, poissonInterval: poissonInterval, spatialCompare: spatialCompare, spatialVerdict: spatialVerdict,
+        buildPolygonIndex: buildPolygonIndex, pointInIndex: pointInIndex, pointsInIndex: pointsInIndex, cellFractions: cellFractions
     };
 });

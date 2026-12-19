@@ -5,19 +5,23 @@
  *   - filtr podle zdroje záznamu a podle vysvětlení uvedeného v katalogu,
  *   - filtr a analýza podle výšky Slunce a denní doby,
  *   - starty raket a Starlink (příznak, filtr, test významnosti),
- *   - značky kulturních a mediálních událostí v grafech.
+ *   - značky kulturních a mediálních událostí v grafech,
+ *   - obyvatelstvo: mřížka hlášení na 100 000 obyvatel, žebříček států,
+ *     srovnání podílu hlášení v pohoří s podílem obyvatel,
+ *   - noční svícení v místě pozorování (filtr a srovnání s obyvatelstvem).
  *
  * Výpočty jsou v research_core.js (window.RC), těžký výpočet polohy Slunce
  * běží ve Web Workeru (research_worker.js). Na mapu se modul napojuje přes
  * registr vrstev window.UAPLayers (viz index.html).
- * Data: data/launches.json (launch_update.py), data/culture_events.json.
+ * Data: data/launches.json (launch_update.py), data/culture_events.json,
+ *       data/population.json a data/light.json (population_update.py).
  * ========================================================================== */
 (function (root) {
     'use strict';
     const RC = root.RC;
     if (!RC) { console.warn('Badatelské nástroje: chybí research_core.js'); return; }
 
-    const VERSION = '1';
+    const VERSION = '2';
     const COLORS = ['#257de0', '#f47230', '#00b894'];   // tři kategorické barvy (ověřené i pro barvoslepost)
     const NEUTRAL = '#9aa0a6';
     const TOP_SOURCES = 12;
@@ -83,6 +87,58 @@
             vNone: 'Rozdíl proti očekávání je v mezích náhody.', vWeak: 'Na spolehlivý závěr je ve výběru málo dat.',
             tMethod: '<strong>Metoda:</strong> počet hlášení ve sledovaných dnech se porovnává s očekáváním uvnitř každého kalendářního měsíce. V každém měsíci se sledované dny 5000× náhodně posunou o celé dny. Odstraní se tím dlouhodobý růst počtu hlášení i roční období a jedna hromadná noc sama významnost nevyrobí.',
             tMulti: function (n) { return '<strong>Opakované testování:</strong> toto je ' + n + '. test v této relaci. Při hladině 0,05 vyjde zhruba jeden test z dvaceti „významně“ jen náhodou. Hypotézu si stanovte předem.'; },
+            // --- obyvatelstvo ---
+            rtSecPop: 'Obyvatelstvo',
+            rtGridLabel: 'Mřížka přes mapu:', rtGridOff: '-- Vypnuto --', rtGridCount: 'Počet hlášení v buňce', rtGridRate: 'Hlášení na 100 000 obyvatel',
+            rtGridMinLabel: 'Přepočet jen pro buňky, kde žije aspoň:',
+            rtGridInfo: function (inGrid, out, size) { return 'Buňka ' + fmt(size, 1) + '°. V mřížce ' + fmt(inGrid, 0) + ' hlášení, mimo obydlená místa ' + fmt(out, 0) + '.'; },
+            rtRatesRun: 'Žebříček států na 100 000 obyvatel', rtMtnRun: 'Pohoří: srovnání s obyvatelstvem',
+            rtStatusPop: 'Načítám mřížku obyvatelstva…', rtStatusMtn: 'Zjišťuji, která hlášení leží v pohoří…',
+            legGridRate: 'Hlášení na 100 000 obyvatel (škála podle výřezu)', legGridCount: 'Počet hlášení v buňce (škála podle výřezu)', legGridLow: 'málo obyvatel',
+            popMil: 'mil.',
+            gpTitle: function (size) { return 'Buňka ' + fmt(size, 1) + '° × ' + fmt(size, 1) + '°'; },
+            gpReports: 'Hlášení:', gpPop: 'Obyvatel v době hlášení:', gpRate: 'Na 100 000 obyvatel:', gpCi: '95% interval',
+            gpLow: 'V buňce žije málo lidí, přepočet na obyvatele by byl nespolehlivý.',
+            rateTitle: 'Hlášení na 100 000 obyvatel',
+            rateCardN: 'hlášení ve výběru', rateCardKnown: 'z toho s určeným státem', rateCardYears: 'roky hlášení',
+            rateNote: '<strong>Jak to číst:</strong> počet hlášení z aktuálního výběru se dělí počtem obyvatel. Číslo platí pro celé zobrazené období, ne pro jeden rok.',
+            rateHCountries: function (n) { return 'Státy (nejméně 1 milion obyvatel a ' + n + ' hlášení)'; },
+            rateHUs: 'Státy USA', rateHCa: 'Provincie a teritoria Kanady', rateHAu: 'Státy a teritoria Austrálie',
+            rateTable: function (n) { return 'Tabulka (' + n + ' řádků)'; },
+            rateNone: 'Ve výběru není žádný stát s dostatkem hlášení.',
+            rateThName: 'Území', rateThN: 'Hlášení', rateThPop: 'Obyvatel', rateThRate: 'Na 100 000 obyvatel', rateThCi: '95% interval',
+            rateCaveat: '<strong>Omezení:</strong> rozdíly mezi státy ukazují hlavně to, kde se hlášení sbírají. Databáze stojí na amerických zdrojích, proto vedou USA a Kanada. Srovnání uvnitř jedné země je spolehlivější než mezi zeměmi.',
+            rateMethod: '<strong>Metoda:</strong> počet obyvatel je vážený podle let, ze kterých hlášení ve výběru pocházejí. Interval je 95% Poissonův interval pro počet hlášení. Hlášení se k území řadí podle údaje v záznamu. Washington, D.C. v žebříčku chybí, protože je menší než buňka populační mřížky.',
+            mtnTitle: 'Pohoří: hlášení proti obyvatelstvu',
+            mtnIntro: 'V horách žije málo lidí, takže prostý počet hlášení nic neříká. Nástroj proto porovnává podíl hlášení v pohoří s podílem obyvatel, kteří v pohoří žijí. Počítá se z aktuálního výběru.',
+            mtnHCountry: 'Srovnání uvnitř států',
+            mtnNoteCountry: 'Očekávání: hlášení jsou uvnitř každého státu rozložena stejně jako jeho obyvatelé.',
+            mtnHLocal: function (d) { return 'Srovnání s blízkým okolím (čtverce ' + d + '° × ' + d + '°)'; },
+            mtnNoteLocal: function (d) { return 'Očekávání: hlášení jsou rozložena jako obyvatelé uvnitř každého čtverce ' + d + '° × ' + d + '°. Porovnává horské obce s jejich nejbližším okolím a odstraňuje rozdíly mezi regiony.'; },
+            mtnN: 'hlášení ve srovnání', mtnObs: 'hlášení v pohoří', mtnExp: 'očekáváno podle obyvatel', mtnCi: '95% interval poměru',
+            mvMore: 'V pohoří je hlášení více, než odpovídá počtu obyvatel', mvLess: 'V pohoří je hlášení méně, než odpovídá počtu obyvatel',
+            mvNone: 'Rozdíl proti očekávání podle obyvatel je v mezích nejistoty.',
+            mtnHGroups: 'Podle zemí', mtnGroups: ['Celý výběr', 'USA', 'Kanada', 'Ostatní země'],
+            mtnThGroup: 'Skupina', mtnThObs: 'Podíl hlášení v pohoří', mtnThExp: 'Podíl obyvatel v pohoří', mtnThRatio: 'Poměr (95% interval)',
+            mtnThLocal: function (d) { return 'Poměr proti okolí ' + d + '°'; },
+            mtnOutside: function (n) { return 'Mimo srovnání zůstalo ' + fmt(n, 0) + ' hlášení (místo bez obyvatel nebo bez roku).'; },
+            mtnCaveat: '<strong>Omezení:</strong> poloha hlášení je většinou střed obce, ne místo pozorovatele. Hranice pohoří jsou hrubé a města na úpatí (Denver, Salt Lake City) mohou padnout dovnitř i ven. Hlášení podávají i návštěvníci hor, kteří tam nebydlí. V horách je také tmavší obloha a širší výhled. Vyšší poměr proto sám neznamená víc jevů.',
+            mtnMethod: '<strong>Metoda:</strong> podíl obyvatel v pohoří se počítá z mřížky o kroku asi 9 km a z počtu obyvatel v roce každého hlášení. Nejistota poměru: 1000× náhodný výběr buněk mřížky 0,5° s vracením, takže shluk hlášení z jednoho města interval nezužuje.',
+            srcPop: 'Obyvatelstvo: HYDE 3.2.1 (Klein Goldewijk a kol. 2017, <a href="https://doi.org/10.17026/dans-25g-gez3" target="_blank" rel="noopener">doi:10.17026/dans-25g-gez3</a>), licence CC BY. Roky 1940 až 2017, novější hlášení se počítají s rokem 2017. Hranice pohoří a územních celků: Natural Earth (volné dílo).',
+            // --- noční svícení ---
+            rtLightLabel: 'Noční svícení v místě pozorování:', rtLightAll: '-- Nerozlišovat --', rtLight0: 'Tma (bez umělého světla)', rtLight1: 'Slabé (venkov, malé obce)',
+            rtLight2: 'Střední (města, předměstí)', rtLight3: 'Silné (velká města)',
+            rtLightRun: 'Noční svícení: srovnání s obyvatelstvem', rtStatusLight: 'Načítám data o nočním svícení…',
+            rtLightNames: ['tma', 'slabé', 'střední', 'silné'], rtLightLong: ['Tma (bez umělého světla)', 'Slabé (venkov, malé obce)', 'Střední (města, předměstí)', 'Silné (velká města)'],
+            rtPopLight: 'Noční svícení v místě:', rtPopLightSrc: function (y) { return 'družicová data ' + y; },
+            lightTitle: 'Noční svícení: hlášení proti obyvatelstvu',
+            lightIntro: 'Kde je víc umělého světla, tam je hůř vidět obloha, ale žije tam víc lidí. Nástroj porovnává podíl hlášení z míst s různou úrovní nočního svícení s podílem obyvatel, kteří v takových místech žijí. Počítá se z aktuálního výběru a uvnitř každého státu zvlášť.',
+            lightCardYear: 'rok družicových dat', lightHChart: 'Podíl hlášení a podíl obyvatel podle nočního svícení',
+            lightThClass: 'Noční svícení', lightThObs: 'Podíl hlášení', lightThExp: 'Podíl obyvatel', lightThVerdict: 'Proti obyvatelstvu', lightThUs: 'Poměr jen pro USA',
+            lvMore: 'více hlášení', lvLess: 'méně hlášení', lvNone: 'v mezích nejistoty', lvWeak: 'málo dat',
+            lightCaveat: '<strong>Omezení:</strong> družice měří světlo vyzařované vzhůru, ne jas oblohy, a mapa z roku 2013 se používá pro všechny roky. Starší hlášení se tak hodnotí podle pozdějšího osvětlení. Poloha hlášení je většinou střed obce, kde je světla nejvíc, což posouvá hlášení do jasnějších tříd. Atlas jasu noční oblohy (Falchi a kol. 2016) by byl přesnější, ale je dostupný jen pro nekomerční užití.',
+            lightMethod: '<strong>Metoda:</strong> úroveň je průměrná hodnota DN v buňce o straně asi 9 km (tma pod 8, slabé 8 až 30, střední 30 až 55, silné od 55; stupnice 0 až 63). Podíl obyvatel v jednotlivých úrovních vychází z populační mřížky pro rok 2017. Nejistota poměru: 1000× náhodný výběr buněk mřížky 0,5° s vracením.',
+            srcLight: 'Noční svícení: Li, Zhou, Zhao, Zhao, Harmonization of DMSP and VIIRS nighttime light data (<a href="https://doi.org/10.6084/m9.figshare.9828827" target="_blank" rel="noopener">doi:10.6084/m9.figshare.9828827</a>), licence CC BY 4.0.',
             srcLaunch: 'Starty raket: GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>), licence CC BY 4.0.'
         },
         en: {
@@ -139,6 +195,58 @@
             vNone: 'The difference from expectation is within chance.', vWeak: 'There is too little data in the selection for a reliable conclusion.',
             tMethod: '<strong>Method:</strong> the number of reports on the days of interest is compared with the expectation inside every calendar month. In each month the days of interest are shifted by a random number of whole days, 5000 times. This removes the long-term growth in reporting and the seasons, and a single mass-sighting night cannot produce significance alone.',
             tMulti: function (n) { return '<strong>Multiple testing:</strong> this is test no. ' + n + ' in this session. At the 0.05 level about one test in twenty comes out “significant” by chance alone. State your hypothesis in advance.'; },
+            // --- population ---
+            rtSecPop: 'Population',
+            rtGridLabel: 'Grid over the map:', rtGridOff: '-- Off --', rtGridCount: 'Number of reports per cell', rtGridRate: 'Reports per 100,000 inhabitants',
+            rtGridMinLabel: 'Rate only for cells with at least this many inhabitants:',
+            rtGridInfo: function (inGrid, out, size) { return 'Cell ' + fmt(size, 1) + '°. ' + fmt(inGrid, 0) + ' reports in the grid, ' + fmt(out, 0) + ' outside inhabited places.'; },
+            rtRatesRun: 'Ranking per 100,000 inhabitants', rtMtnRun: 'Mountains: comparison with population',
+            rtStatusPop: 'Loading the population grid…', rtStatusMtn: 'Finding which reports lie in mountain ranges…',
+            legGridRate: 'Reports per 100,000 inhabitants (scale follows the view)', legGridCount: 'Number of reports per cell (scale follows the view)', legGridLow: 'few inhabitants',
+            popMil: 'M',
+            gpTitle: function (size) { return 'Cell ' + fmt(size, 1) + '° × ' + fmt(size, 1) + '°'; },
+            gpReports: 'Reports:', gpPop: 'Inhabitants at the time of the reports:', gpRate: 'Per 100,000 inhabitants:', gpCi: '95% interval',
+            gpLow: 'Few people live in this cell, so a per-capita rate would be unreliable.',
+            rateTitle: 'Reports per 100,000 inhabitants',
+            rateCardN: 'reports in the selection', rateCardKnown: 'of which with a known country', rateCardYears: 'years of the reports',
+            rateNote: '<strong>How to read it:</strong> the number of reports in the current selection is divided by the number of inhabitants. The figure covers the whole displayed period, not one year.',
+            rateHCountries: function (n) { return 'Countries (at least 1 million inhabitants and ' + n + ' reports)'; },
+            rateHUs: 'US states', rateHCa: 'Provinces and territories of Canada', rateHAu: 'States and territories of Australia',
+            rateTable: function (n) { return 'Table (' + n + ' rows)'; },
+            rateNone: 'No country in the selection has enough reports.',
+            rateThName: 'Area', rateThN: 'Reports', rateThPop: 'Inhabitants', rateThRate: 'Per 100,000 inhabitants', rateThCi: '95% interval',
+            rateCaveat: '<strong>Limitations:</strong> differences between countries mostly show where reports are collected. The database is built on US sources, which is why the USA and Canada lead. Comparisons within one country are more reliable than between countries.',
+            rateMethod: '<strong>Method:</strong> the population is weighted by the years the selected reports come from. The interval is a 95% Poisson interval for the number of reports. Reports are assigned to an area by the value in the record. Washington, D.C. is not ranked because it is smaller than a cell of the population grid.',
+            mtnTitle: 'Mountains: reports against population',
+            mtnIntro: 'Few people live in mountains, so a plain count of reports says nothing. This tool compares the share of reports in mountain ranges with the share of inhabitants who live there. It uses the current selection.',
+            mtnHCountry: 'Comparison within countries',
+            mtnNoteCountry: 'Expectation: within each country, reports are distributed like its inhabitants.',
+            mtnHLocal: function (d) { return 'Comparison with the nearby surroundings (' + d + '° × ' + d + '° squares)'; },
+            mtnNoteLocal: function (d) { return 'Expectation: reports are distributed like inhabitants within each ' + d + '° × ' + d + '° square. This compares mountain towns with their nearest surroundings and removes differences between regions.'; },
+            mtnN: 'reports compared', mtnObs: 'reports in mountains', mtnExp: 'expected from population', mtnCi: '95% interval of the ratio',
+            mvMore: 'There are more reports in mountains than the population would give', mvLess: 'There are fewer reports in mountains than the population would give',
+            mvNone: 'The difference from the population-based expectation is within the uncertainty.',
+            mtnHGroups: 'By country', mtnGroups: ['Whole selection', 'USA', 'Canada', 'Other countries'],
+            mtnThGroup: 'Group', mtnThObs: 'Share of reports in mountains', mtnThExp: 'Share of inhabitants in mountains', mtnThRatio: 'Ratio (95% interval)',
+            mtnThLocal: function (d) { return 'Ratio against ' + d + '° surroundings'; },
+            mtnOutside: function (n) { return fmt(n, 0) + ' reports were left out (place with no inhabitants or no year).'; },
+            mtnCaveat: '<strong>Limitations:</strong> a report is usually located at the centre of a town, not at the observer. Mountain range outlines are coarse, and cities at the foot of a range (Denver, Salt Lake City) may fall inside or outside. Reports are also filed by visitors who do not live in the mountains. Mountains also have darker skies and a wider view. A higher ratio therefore does not by itself mean more phenomena.',
+            mtnMethod: '<strong>Method:</strong> the share of inhabitants in mountains is computed from a grid with a step of about 9 km and from the population in the year of each report. Uncertainty of the ratio: 0.5° grid cells are resampled with replacement 1000 times, so a cluster of reports from one city does not narrow the interval.',
+            srcPop: 'Population: HYDE 3.2.1 (Klein Goldewijk et al. 2017, <a href="https://doi.org/10.17026/dans-25g-gez3" target="_blank" rel="noopener">doi:10.17026/dans-25g-gez3</a>), CC BY licence. Years 1940 to 2017; later reports use the year 2017. Mountain range and administrative boundaries: Natural Earth (public domain).',
+            // --- night lights ---
+            rtLightLabel: 'Night lights at the sighting location:', rtLightAll: '-- Any --', rtLight0: 'Dark (no artificial light)', rtLight1: 'Weak (countryside, small towns)',
+            rtLight2: 'Medium (towns, suburbs)', rtLight3: 'Strong (large cities)',
+            rtLightRun: 'Night lights: comparison with population', rtStatusLight: 'Loading the night-light data…',
+            rtLightNames: ['dark', 'weak', 'medium', 'strong'], rtLightLong: ['Dark (no artificial light)', 'Weak (countryside, small towns)', 'Medium (towns, suburbs)', 'Strong (large cities)'],
+            rtPopLight: 'Night lights at the location:', rtPopLightSrc: function (y) { return 'satellite data ' + y; },
+            lightTitle: 'Night lights: reports against population',
+            lightIntro: 'Where there is more artificial light the sky is harder to see, but more people live there. This tool compares the share of reports from places with different levels of night lighting with the share of inhabitants living in such places. It uses the current selection and works within each country separately.',
+            lightCardYear: 'year of the satellite data', lightHChart: 'Share of reports and share of inhabitants by night lighting',
+            lightThClass: 'Night lights', lightThObs: 'Share of reports', lightThExp: 'Share of inhabitants', lightThVerdict: 'Against population', lightThUs: 'Ratio for the USA only',
+            lvMore: 'more reports', lvLess: 'fewer reports', lvNone: 'within the uncertainty', lvWeak: 'too little data',
+            lightCaveat: '<strong>Limitations:</strong> the satellite measures light emitted upwards, not sky brightness, and the 2013 map is used for all years. Older reports are therefore judged by later lighting. A report is usually located at the centre of a town, where lighting is strongest, which shifts reports towards brighter classes. The atlas of night-sky brightness (Falchi et al. 2016) would be more accurate, but it is available for non-commercial use only.',
+            lightMethod: '<strong>Method:</strong> the level is the mean DN value in a cell about 9 km across (dark below 8, weak 8 to 30, medium 30 to 55, strong from 55; scale 0 to 63). The share of inhabitants at each level comes from the population grid for 2017. Uncertainty of the ratio: 0.5° grid cells are resampled with replacement 1000 times.',
+            srcLight: 'Night lights: Li, Zhou, Zhao, Zhao, Harmonization of DMSP and VIIRS nighttime light data (<a href="https://doi.org/10.6084/m9.figshare.9828827" target="_blank" rel="noopener">doi:10.6084/m9.figshare.9828827</a>), CC BY 4.0 licence.',
             srcLaunch: 'Rocket launches: GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>), licence CC BY 4.0.'
         }
     };
@@ -168,7 +276,10 @@
         topSources: null, topSet: null,
         sunReady: false, sunData: null, sunBusy: null,
         launches: null, launchBusy: null, flagsReady: false, flagsData: null,
-        events: [], tests: 0, lastCsv: null, charts: []
+        events: [], tests: 0, lastCsv: null, charts: [],
+        pop: null, popBusy: null, gridMode: 'off', gridMinPop: 5000, gridGroup: null, gridRenderer: null, gridStats: null, gridTimer: null,
+        mtnReady: false, mtnData: null, mtnBusy: null,
+        light: null, lightBusy: null, lightFilter: 'all'
     };
 
     function data() { return (typeof allData !== 'undefined' && allData && allData.length) ? allData : []; }
@@ -187,18 +298,20 @@
     }
 
     // --- poloha Slunce pro všechna pozorování (jednou, ve Web Workeru) ---
-    function sunInWorker(input) {
+    // Úloha ve Web Workeru; když Worker není k dispozici, spočítá se v hlavním vlákně (chvíli zadrhne stránku).
+    function inWorker(task, input, compute) {
         return new Promise(function (resolve) {
             let done = false, worker = null, timer = null;
             const finish = function (res) { if (done) return; done = true; clearTimeout(timer); if (worker) worker.terminate(); resolve(res); };
-            const fallback = function () { finish(RC.sunBatch(input)); };   // výpočet v hlavním vlákně (chvíli zadrhne stránku)
+            const fallback = function () { if (!done) finish(compute()); };
             try { worker = new Worker('research_worker.js?v=' + VERSION); } catch (e) { fallback(); return; }
             timer = setTimeout(fallback, 90000);
             worker.onmessage = function (e) { if (e.data && e.data.ok) finish(e.data.result); else fallback(); };
             worker.onerror = function () { fallback(); };
-            worker.postMessage({ task: 'sun', input: input });
+            worker.postMessage({ task: task, input: input });
         });
     }
+    function sunInWorker(input) { return inWorker('sun', input, function () { return RC.sunBatch(input); }); }
 
     function ensureSun() {
         const all = data();
@@ -307,7 +420,12 @@
             else if (state.launchFilter === 'starlink') { if (!(f & 1)) return false; }
             else if (!(f & 2)) return false;
         }
+        if (state.lightFilter !== 'all' && state.light && lightOf(it) !== +state.lightFilter) return false;
         return true;
+    }
+    function lightOf(it) {
+        if (it._lc === undefined) it._lc = RC.lightClass(state.light, it.lat, it.lon);
+        return it._lc;
     }
 
     function colorModeActive() { return state.colorBy !== 'none'; }
@@ -354,6 +472,10 @@
                 html += '<div class="rt-popup-line"><strong>🛰 ' + esc(t('rtPopTrain')) + '</strong>' + (d !== null ? ' (' + esc(t('rtPopTrainDays')(d)) + ')' : '') + '</div>';
             }
         }
+        if (state.light && lightOf(it) >= 0) {
+            html += '<div class="rt-popup-line"><strong>🌃 ' + esc(t('rtPopLight')) + '</strong> ' + esc(t('rtLightNames')[lightOf(it)]) +
+                ' <span class="rt-popup-ut">(' + esc(t('rtPopLightSrc')(state.light.year)) + ')</span></div>';
+        }
         return html;
     }
 
@@ -367,6 +489,7 @@
             out.hours_after_sunset = (known && it._ss === it._ss) ? it._ss.toFixed(2) : '';
         }
         if (state.flagsReady) { out.starlink_like = (it._lf & 1) ? 1 : 0; out.launch_candidate = (it._lf & 2) ? 1 : 0; }
+        if (state.light) out.night_light_class = lightOf(it) >= 0 ? lightOf(it) : '';
         return out;
     }
 
@@ -376,20 +499,25 @@
     }
 
     function resetFilter() {
-        state.srcFilter = 'all'; state.explFilter = 'all'; state.sunFilter = 'all'; state.launchFilter = 'all'; state.colorBy = 'none';
-        [['rt-src', 'all'], ['rt-expl', 'all'], ['rt-sun', 'all'], ['rt-launch', 'all'], ['rt-color', 'none']].forEach(function (p) { const el = $(p[0]); if (el) el.value = p[1]; });
+        state.srcFilter = 'all'; state.explFilter = 'all'; state.sunFilter = 'all'; state.launchFilter = 'all'; state.colorBy = 'none'; state.lightFilter = 'all';
+        [['rt-src', 'all'], ['rt-expl', 'all'], ['rt-sun', 'all'], ['rt-launch', 'all'], ['rt-color', 'none'], ['rt-light', 'all']].forEach(function (p) { const el = $(p[0]); if (el) el.value = p[1]; });
         updateLegend();
     }
 
     function updateLegend() {
         let el = $('rt-legend');
-        const active = colorModeActive() && root.UAPLayers && root.UAPLayers.colorLayer() === layer;
-        if (!active) { if (el) el.style.display = 'none'; return; }
+        const rows = [];
+        if (colorModeActive() && root.UAPLayers && root.UAPLayers.colorLayer() === layer) {
+            const names = state.colorBy === 'source' ? t('rtLegSource') : t('rtLegExpl');
+            let html = '<strong>' + esc(t(state.colorBy === 'source' ? 'rtLegTitleSource' : 'rtLegTitleExpl')) + '</strong>';
+            names.forEach(function (n, i) { html += '<span class="rt-legend-item"><i style="background:' + COLORS[i] + '"></i>' + esc(n) + '</span>'; });
+            rows.push(html);
+        }
+        if (state.gridMode !== 'off' && state.gridStats) rows.push(gridLegendHtml());
+        if (!rows.length) { if (el) el.style.display = 'none'; return; }
         if (!el) { el = document.createElement('div'); el.id = 'rt-legend'; document.body.appendChild(el); }
-        const names = state.colorBy === 'source' ? t('rtLegSource') : t('rtLegExpl');
-        let html = '<strong>' + esc(t(state.colorBy === 'source' ? 'rtLegTitleSource' : 'rtLegTitleExpl')) + '</strong>';
-        names.forEach(function (n, i) { html += '<span class="rt-legend-item"><i style="background:' + COLORS[i] + '"></i>' + esc(n) + '</span>'; });
-        el.innerHTML = html; el.style.display = 'flex';
+        el.innerHTML = rows.map(function (r) { return '<div class="rt-legend-row">' + r + '</div>'; }).join('');
+        el.style.display = 'block';
     }
 
     // =========================================================================
@@ -635,7 +763,415 @@
     function eventsForTimeline() { return state.showEvents ? state.events : []; }
 
     // =========================================================================
-    // 8. UŽIVATELSKÉ ROZHRANÍ
+    // 8. OBYVATELSTVO: MŘÍŽKA NA MAPĚ, ŽEBŘÍČEK STÁTŮ, POHOŘÍ
+    // =========================================================================
+    const RAMP = ['#cce3fd', '#84b9f3', '#338ced', '#1b64be', '#0e3d7e'];   // jeden odstín, světlá = nízká hodnota
+    const COUNTRY_ALIAS = { china: 'cn', uk: 'gb' };
+    const CA_KEYS = { on: 'on', bc: 'bc', que: 'qc', qc: 'qc', pq: 'qc', ab: 'ab', mb: 'mb', sk: 'sk', ns: 'ns', nb: 'nb', nf: 'nl', nl: 'nl', lab: 'nl', yk: 'yt', yt: 'yt', pei: 'pe', pe: 'pe', nwt: 'nt', nt: 'nt', nuv: 'nu', nu: 'nu' };
+    const AU_KEYS = { nsw: 'nsw', sau: 'sa', sa: 'sa', qld: 'qld', vic: 'vic', tas: 'tas', wau: 'wa', wa: 'wa', act: 'act', nt: 'nt' };
+    const RATE_MIN_POP = 1e6, RATE_MIN_N = 20;      // žebříček států: nejméně obyvatel a hlášení
+    const MTN_TILE = 2;                             // "blízké okolí" pro srovnání pohoří, ve stupních
+
+    function theMap() { try { return (typeof map !== 'undefined' && map) ? map : null; } catch (e) { return null; } }
+
+    function ensurePop() {
+        if (state.pop) return Promise.resolve(state.pop);
+        if (state.popBusy) return state.popBusy;
+        setStatus(t('rtStatusPop'));
+        state.popBusy = fetch('data/population.json', { cache: 'no-cache' })
+            .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(function (json) { state.pop = RC.decodePopulation(json); state.popBusy = null; setStatus(''); return state.pop; })
+            .catch(function (err) { state.popBusy = null; setStatus(t('rtStatusErr'), true); console.warn('Badatelské nástroje: mřížku obyvatelstva se nepodařilo načíst:', err); throw err; });
+        return state.popBusy;
+    }
+    function cellIdxOf(it) {
+        if (it._pc === undefined) it._pc = RC.cellOf(state.pop, it.lat, it.lon);
+        return it._pc;
+    }
+    function countryKey(code) { const c = String(code || '').toLowerCase(); return COUNTRY_ALIAS[c] || c; }
+    function regionKey(it, c) {
+        const st = String(it.state || '').toLowerCase();
+        if (!st) return null;
+        const key = c === 'us' ? 'us:' + st : (c === 'ca' && CA_KEYS[st] ? 'ca:' + CA_KEYS[st] : (c === 'au' && AU_KEYS[st] ? 'au:' + AU_KEYS[st] : null));
+        return key && state.pop.regions[key] ? key : null;
+    }
+    function yearHist(items) {
+        const h = new Map();
+        for (let i = 0; i < items.length; i++) { const y = items[i].year; if (y > 0) h.set(y, (h.get(y) || 0) + 1); }
+        return h;
+    }
+    function yearSpan(hist) { let a = Infinity, b = -Infinity; hist.forEach(function (n, y) { if (y < a) a = y; if (y > b) b = y; }); return a <= b ? [a, b] : null; }
+    function noData(err) { setStatus(err && err.message === 'nodata' ? t('rtStatusNoData') : t('rtStatusErr'), true); }
+    function fmtRate(v) { return fmt(v, v < 10 ? 2 : (v < 100 ? 1 : 0)); }
+    function fmtPop(v) { return v >= 1e6 ? fmt(v / 1e6, v >= 1e7 ? 0 : 1) + ' ' + t('popMil') : fmt(Math.round(v / 100) * 100, 0); }
+    function card(val, label) { return '<div class="rt-card"><div class="rt-card-v">' + val + '</div><div class="rt-card-l">' + esc(label) + '</div></div>'; }
+
+    // --- mřížka přes mapu: počet hlášení, nebo hlášení na 100 000 obyvatel ---
+    function gridStep() { const m = theMap(), z = m ? m.getZoom() : 3; return z <= 3 ? 4 : (z <= 5 ? 2 : 1); }   // násobek buňky 0,5°
+
+    function computeGrid(items, step) {
+        const P = state.pop, nxB = Math.ceil(P.nx / step);
+        const hist = yearHist(items), w = RC.yearHistWeights(P, hist);
+        const keyOf = function (flat) { return Math.floor(Math.floor(flat / P.nx) / step) * nxB + Math.floor((flat % P.nx) / step); };
+        const popB = new Map();
+        for (let i = 0; i < P.n; i++) { const key = keyOf(P.cells[i]); popB.set(key, (popB.get(key) || 0) + RC.popWeighted(P, i, w)); }
+        const cnt = new Map();
+        let outside = 0, inside = 0;
+        for (let i = 0; i < items.length; i++) {
+            const c = cellIdxOf(items[i]);
+            if (c < 0) { outside++; continue; }
+            const key = keyOf(P.cells[c]);
+            cnt.set(key, (cnt.get(key) || 0) + 1); inside++;
+        }
+        const cells = [];
+        cnt.forEach(function (n, key) { const pop = popB.get(key) || 0; cells.push({ key: key, n: n, pop: pop, rate: pop > 0 ? n / pop * 1e5 : NaN }); });
+        return { cells: cells, step: step, nxB: nxB, inside: inside, outside: outside, span: yearSpan(hist) };
+    }
+    // Hranice tříd podle kvantilů (nejvýše 5 tříd, stejné hranice se slučují)
+    function classBreaks(values) {
+        const v = values.filter(function (x) { return x === x; }).sort(function (a, b) { return a - b; });
+        const out = [];
+        if (v.length < 2) return out;
+        [0.2, 0.4, 0.6, 0.8].forEach(function (q) {
+            const b = v[Math.min(v.length - 1, Math.floor(q * v.length))];
+            if (b > v[0] && (!out.length || b > out[out.length - 1])) out.push(b);
+        });
+        return out;
+    }
+    function classOf(v, breaks) { let c = 0; while (c < breaks.length && v >= breaks[c]) c++; return c; }
+    function classColor(c, breaks) { return RAMP[breaks.length ? Math.round(c * (RAMP.length - 1) / breaks.length) : 2]; }
+
+    function removeGrid() {
+        const m = theMap();
+        if (m && state.gridGroup && m.hasLayer(state.gridGroup)) m.removeLayer(state.gridGroup);
+        state.gridStats = null;
+        const info = $('rt-grid-info'); if (info) info.textContent = '';
+        updateLegend();
+    }
+    function drawGrid() {
+        const m = theMap();
+        if (!m || !state.pop || state.gridMode === 'off') { removeGrid(); return; }
+        const G = computeGrid(currentItems(), gridStep());
+        const rate = state.gridMode === 'rate', minPop = state.gridMinPop;
+        G.cells.forEach(function (c) { c.low = rate && !(c.pop >= minPop); });
+        if (!state.gridGroup) {
+            m.createPane('rtGridPane'); m.getPane('rtGridPane').style.zIndex = 450;
+            state.gridRenderer = L.canvas({ pane: 'rtGridPane', padding: 0.2 });
+            state.gridGroup = L.featureGroup();
+            state.gridGroup.on('click', onGridClick);
+            m.on('moveend', function () {
+                if (state.gridMode === 'off' || !state.gridStats) return;
+                if (state.gridStats.step !== gridStep()) scheduleGrid(); else styleGrid();     // barevná škála se řídí výřezem mapy
+            });
+        }
+        state.gridGroup.clearLayers();
+        const size = state.pop.res * G.step;
+        G.cells.forEach(function (c) {
+            const r = Math.floor(c.key / G.nxB), col = c.key % G.nxB, north = 90 - r * size, west = -180 + col * size;
+            const rect = L.rectangle([[north - size, west], [north, west + size]], {
+                renderer: state.gridRenderer, pane: 'rtGridPane', stroke: true, color: '#ffffff', opacity: 0.5, weight: 0.6,
+                fillColor: NEUTRAL, fillOpacity: c.low ? 0.3 : 0.8, bubblingMouseEvents: false
+            });
+            rect._rt = c; c.bounds = [north - size, west, north, west + size];
+            state.gridGroup.addLayer(rect);
+        });
+        if (!m.hasLayer(state.gridGroup)) state.gridGroup.addTo(m);
+        G.breaks = []; G.rate = rate; state.gridStats = G;
+        const info = $('rt-grid-info'); if (info) info.textContent = t('rtGridInfo')(G.inside, G.outside, size);
+        styleGrid();
+    }
+    // Třídy barev se počítají z buněk ve výřezu mapy, aby škála rozlišovala i uvnitř jedné země.
+    function styleGrid() {
+        const m = theMap(), G = state.gridStats;
+        if (!m || !G || !state.gridGroup) return;
+        const b = m.getBounds(), s = b.getSouth(), n = b.getNorth(), w = b.getWest(), e = b.getEast(), vals = [];
+        G.cells.forEach(function (c) {
+            if (!c.low && c.bounds[2] > s && c.bounds[0] < n && c.bounds[3] > w && c.bounds[1] < e) vals.push(G.rate ? c.rate : c.n);
+        });
+        const breaks = classBreaks(vals);
+        G.breaks = breaks;
+        state.gridGroup.eachLayer(function (rect) {
+            const c = rect._rt;
+            if (!c || c.low) return;
+            const color = classColor(classOf(G.rate ? c.rate : c.n, breaks), breaks);
+            if (rect.options.fillColor !== color) rect.setStyle({ fillColor: color });
+        });
+        updateLegend();
+    }
+    function scheduleGrid() { clearTimeout(state.gridTimer); state.gridTimer = setTimeout(function () { try { drawGrid(); } catch (e) { console.warn(e); } }, 200); }
+    function onDataShown() { if (state.gridMode !== 'off' && state.pop) scheduleGrid(); }
+
+    function onGridClick(e) {
+        const lyr = e.layer || e.propagatedFrom || e.target, c = lyr && lyr._rt, m = theMap();
+        if (!c || !m) return;
+        const G = state.gridStats, size = state.pop.res * (G ? G.step : 1), ci = RC.poissonInterval(c.n);
+        const dir = function (v, pos, neg) { return fmt(Math.abs(v), 1) + '° ' + (v >= 0 ? pos : neg); };
+        let html = '<strong>' + esc(t('gpTitle')(size)) + '</strong><br><span class="rt-popup-ut">' +
+            dir(c.bounds[0], 'N', 'S') + ' – ' + dir(c.bounds[2], 'N', 'S') + ', ' + dir(c.bounds[1], 'E', 'W') + ' – ' + dir(c.bounds[3], 'E', 'W') + '</span>' +
+            '<div class="rt-popup-line"><strong>' + esc(t('gpReports')) + '</strong> ' + fmt(c.n, 0) + (G && G.span ? ' (' + G.span[0] + '–' + G.span[1] + ')' : '') + '</div>' +
+            '<div class="rt-popup-line"><strong>' + esc(t('gpPop')) + '</strong> ' + esc(fmtPop(c.pop)) + '</div>';
+        if (c.pop > 0) {
+            html += '<div class="rt-popup-line"><strong>' + esc(t('gpRate')) + '</strong> ' + fmtRate(c.rate) +
+                ' <span class="rt-popup-ut">(' + esc(t('gpCi')) + ' ' + fmtRate(ci[0] / c.pop * 1e5) + '–' + fmtRate(ci[1] / c.pop * 1e5) + ')</span></div>';
+        }
+        if (c.low) html += '<div class="rt-popup-line rt-popup-expl">' + esc(t('gpLow')) + '</div>';
+        L.popup({ maxWidth: 300 }).setLatLng(e.latlng).setContent(html).openOn(m);
+    }
+    function gridLegendHtml() {
+        const G = state.gridStats, b = G.breaks, f = G.rate ? fmtRate : function (v) { return fmt(v, 0); };
+        let html = '<strong>' + esc(t(G.rate ? 'legGridRate' : 'legGridCount')) + '</strong>';
+        for (let c = 0; c <= b.length; c++) {
+            const label = !b.length ? '' : (c === 0 ? '< ' + f(b[0]) : (c === b.length ? '≥ ' + f(b[c - 1]) : f(b[c - 1]) + '–' + f(b[c])));
+            html += '<span class="rt-legend-item"><i class="rt-sq" style="background:' + classColor(c, b) + '"></i>' + esc(label) + '</span>';
+        }
+        if (G.rate) html += '<span class="rt-legend-item"><i class="rt-sq" style="background:' + NEUTRAL + ';opacity:.6"></i>' + esc(t('legGridLow')) + '</span>';
+        return html;
+    }
+
+    // --- žebříček: hlášení na 100 000 obyvatel podle států a regionů ---
+    function regionName(code) {
+        try { return new Intl.DisplayNames([lang()], { type: 'region' }).of(code.toUpperCase()) || code.toUpperCase(); } catch (e) { return code.toUpperCase(); }
+    }
+    function rateRow(key, name, n, pop) {
+        const ci = RC.poissonInterval(n);
+        return { key: key, name: name, n: n, pop: pop, rate: n / pop * 1e5, lo: ci[0] / pop * 1e5, hi: ci[1] / pop * 1e5 };
+    }
+    function rateTable(rows) {
+        let html = '<table class="rt-table rt-table-left"><tr><th>#</th><th>' + esc(t('rateThName')) + '</th><th>' + esc(t('rateThN')) + '</th><th>' + esc(t('rateThPop')) + '</th><th>' +
+            esc(t('rateThRate')) + '</th><th>' + esc(t('rateThCi')) + '</th></tr>';
+        rows.forEach(function (r, i) {
+            html += '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + fmt(r.n, 0) + '</td><td>' + esc(fmtPop(r.pop)) + '</td><td><strong>' + fmtRate(r.rate) +
+                '</strong></td><td>' + fmtRate(r.lo) + '–' + fmtRate(r.hi) + '</td></tr>';
+        });
+        return html + '</table>';
+    }
+    function rateChart(canvasId, rows) {
+        state.charts.push(new Chart($(canvasId).getContext('2d'), {
+            type: 'bar',
+            data: { labels: rows.map(function (r) { return r.name; }), datasets: [{ label: t('rateThRate'), data: rows.map(function (r) { return +r.rate.toFixed(3); }), backgroundColor: COLORS[0], borderRadius: 4, maxBarThickness: 16 }] },
+            options: {
+                indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                scales: { x: { beginAtZero: true, title: { display: true, text: t('rateThRate') } }, y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: 11 } } } }
+            }
+        }));
+    }
+
+    function runRates() {
+        busy('rt-rates-run', true);
+        return ensurePop().then(function () {
+            const P = state.pop, items = currentItems();
+            if (!items.length) throw new Error('nodata');
+            const hist = yearHist(items), w = RC.yearHistWeights(P, hist), span = yearSpan(hist);
+            const byC = new Map(), byR = new Map();
+            let known = 0;
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i], c = countryKey(it.country);
+                if (!P.countries[c]) continue;
+                byC.set(c, (byC.get(c) || 0) + 1); known++;
+                const r = regionKey(it, c);
+                if (r) byR.set(r, (byR.get(r) || 0) + 1);
+            }
+            const byRate = function (a, b) { return b.rate - a.rate; };
+            const countries = [];
+            byC.forEach(function (n, c) {
+                const pop = RC.countryPopWeighted(P, c, w);
+                if (pop >= RATE_MIN_POP && n >= RATE_MIN_N) countries.push(rateRow(c, regionName(c), n, pop));
+            });
+            countries.sort(byRate);
+            const groups = [['us', t('rateHUs')], ['ca', t('rateHCa')], ['au', t('rateHAu')]].map(function (g) {
+                const rows = Object.keys(P.regions).filter(function (k) { return k.indexOf(g[0] + ':') === 0; }).map(function (k) {
+                    return rateRow(k, P.regions[k].name, byR.get(k) || 0, RC.regionPopWeighted(P, k, w));
+                }).filter(function (r) { return r.pop > 0; }).sort(byRate);
+                return { code: g[0], title: g[1], rows: rows, n: rows.reduce(function (s, r) { return s + r.n; }, 0) };
+            }).filter(function (g) { return g.n > 0; });
+
+            let html = '<div class="rt-cards">' + card(fmt(items.length, 0), t('rateCardN')) + card(fmt(known, 0), t('rateCardKnown')) +
+                card(span ? span[0] + '–' + span[1] : '–', t('rateCardYears')) + '</div>' +
+                '<p class="rt-note">' + t('rateNote') + '</p>';
+            if (countries.length) {
+                const top = countries.slice(0, 20);
+                html += '<h4>' + esc(t('rateHCountries')(RATE_MIN_N)) + '</h4><div class="rt-chart-box" style="height:' + (top.length * 20 + 70) + 'px"><canvas id="rt-chart-rate-c"></canvas></div>' +
+                    '<details><summary>' + esc(t('rateTable')(countries.length)) + '</summary>' + rateTable(countries) + '</details>';
+            } else html += '<p class="rt-note">' + esc(t('rateNone')) + '</p>';
+            groups.forEach(function (g) {
+                html += '<h4>' + esc(g.title) + '</h4><div class="rt-chart-box" style="height:' + (g.rows.length * 20 + 70) + 'px"><canvas id="rt-chart-rate-' + g.code + '"></canvas></div>' +
+                    '<details><summary>' + esc(t('rateTable')(g.rows.length)) + '</summary>' + rateTable(g.rows) + '</details>';
+            });
+            html += '<div class="rt-method"><p>' + t('rateCaveat') + '</p><p>' + t('rateMethod') + '</p><p>' + t('srcPop') + '</p></div>';
+
+            const csv = ['group;code;name;reports;population_weighted;per_100k;ci95_low;ci95_high'];
+            const addCsv = function (grp, rows) { rows.forEach(function (r) { csv.push([grp, r.key, r.name, r.n, Math.round(r.pop), r.rate.toFixed(3), r.lo.toFixed(3), r.hi.toFixed(3)].join(';')); }); };
+            addCsv('country', countries); groups.forEach(function (g) { addCsv(g.code, g.rows); });
+            openModal(t('rateTitle'), html, { name: 'uap_per_100k_' + items.length + '.csv', lines: csv });
+            if (countries.length) rateChart('rt-chart-rate-c', countries.slice(0, 20));
+            groups.forEach(function (g) { rateChart('rt-chart-rate-' + g.code, g.rows); });
+        }).catch(noData).then(function () { busy('rt-rates-run', false); });
+    }
+
+    // --- pohoří: podíl hlášení v horách proti podílu obyvatel v horách ---
+    function ensureMountains() {
+        const all = data();
+        if (!all.length) return Promise.reject(new Error('nodata'));
+        if (state.mtnReady && state.mtnData === all) return Promise.resolve();
+        if (state.mtnBusy) return state.mtnBusy;
+        setStatus(t('rtStatusMtn'));
+        state.mtnBusy = fetch('pohori.geojson')
+            .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(function (gj) {
+                const index = RC.buildPolygonIndex(gj, function (f) { return !f.properties || !f.properties.featurecla || f.properties.featurecla === 'Range/mtn'; });
+                const n = all.length, lat = new Float32Array(n), lon = new Float32Array(n);
+                for (let i = 0; i < n; i++) { lat[i] = all[i].lat; lon[i] = all[i].lon; }
+                const input = { index: index, lat: lat, lon: lon };
+                return inWorker('pip', input, function () { return RC.pointsInIndex(input); });
+            })
+            .then(function (res) {
+                for (let i = 0; i < all.length; i++) all[i]._mt = res[i];
+                state.mtnReady = true; state.mtnData = all; state.mtnBusy = null; setStatus('');
+            }, function (err) { state.mtnBusy = null; setStatus(t('rtStatusErr'), true); throw err; });
+        return state.mtnBusy;
+    }
+    function spatialText(r) {
+        const v = RC.spatialVerdict(r);
+        if (v === 'weak') return { text: t('vWeak'), cls: 'rt-v-weak' };
+        if (v === 'none') return { text: t('mvNone'), cls: 'rt-v-none' };
+        const pct = ' (' + (r.ratio > 1 ? '+' : '\u2212') + fmt(Math.abs(r.ratio - 1) * 100, 0) + ' %).';
+        return v === 'more' ? { text: t('mvMore') + pct, cls: 'rt-v-more' } : { text: t('mvLess') + pct, cls: 'rt-v-less' };
+    }
+    function spatialHtml(r, heading, note) {
+        const v = spatialText(r);
+        return '<h4>' + esc(heading) + '</h4><p class="rt-note">' + note + '</p><div class="rt-cards">' +
+            card(fmt(r.nUsed, 0), t('mtnN')) +
+            card(fmt(r.observed, 0) + ' <small>(' + fmt(100 * r.obsShare, 1) + ' %)</small>', t('mtnObs')) +
+            card(fmt(r.expected, 0) + ' <small>(' + fmt(100 * r.expShare, 1) + ' %)</small>', t('mtnExp')) +
+            card(fmt(r.ratio, 2) + '×', t('tRatio')) +
+            card(fmt(r.lo, 2) + '–' + fmt(r.hi, 2) + '×', t('mtnCi')) +
+            '</div><div class="rt-verdict ' + v.cls + '">' + esc(v.text) + '</div>';
+    }
+
+    function runMountains() {
+        busy('rt-mtn-run', true);
+        return Promise.all([ensurePop(), ensureMountains()]).then(function () {
+            const P = state.pop, frac = P.layers.mountains, items = currentItems();
+            if (!frac) throw new Error('nolayer');
+            if (!items.length) throw new Error('nodata');
+            const cells = [], years = [], inside = [], grp = [];
+            let outside = 0;
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i], c = cellIdxOf(it);
+                if (c < 0 || !(it.year > 0)) { outside++; continue; }
+                const code = P.isoCodes[P.iso[c]];
+                cells.push(c); years.push(it.year); inside.push(it._mt ? 1 : 0); grp.push(code === 'us' ? 1 : (code === 'ca' ? 2 : 3));
+            }
+            const run = function (g, tile) {
+                const sel = [];
+                for (let j = 0; j < cells.length; j++) if (!g || grp[j] === g) sel.push(j);
+                return RC.spatialCompare(P, frac, Int32Array.from(sel, function (j) { return cells[j]; }), sel.map(function (j) { return years[j]; }),
+                    { inside: Uint8Array.from(sel, function (j) { return inside[j]; }), tile: tile });
+            };
+            const names = t('mtnGroups'), rows = [0, 1, 2, 3].map(function (g) { return { name: names[g], a: run(g, 0), b: run(g, MTN_TILE) }; })
+                .filter(function (r, g) { return g === 0 || r.a.nUsed > 0; });
+            const all = rows[0];
+            const ratioCell = function (r) { return r.expected > 0 ? fmt(r.ratio, 2) + '× <small>(' + fmt(r.lo, 2) + '–' + fmt(r.hi, 2) + ')</small>' : '–'; };
+
+            let html = '<p class="rt-note">' + t('mtnIntro') + '</p>' +
+                spatialHtml(all.a, t('mtnHCountry'), t('mtnNoteCountry')) +
+                spatialHtml(all.b, t('mtnHLocal')(MTN_TILE), t('mtnNoteLocal')(MTN_TILE)) +
+                '<p class="rt-note">' + countTestNote(2) + '</p>' +
+                '<h4>' + esc(t('mtnHGroups')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-mtn"></canvas></div>' +
+                '<table class="rt-table rt-table-first"><tr><th>' + esc(t('mtnThGroup')) + '</th><th>' + esc(t('mtnN')) + '</th><th>' + esc(t('mtnThObs')) + '</th><th>' + esc(t('mtnThExp')) + '</th><th>' +
+                esc(t('mtnThRatio')) + '</th><th>' + esc(t('mtnThLocal')(MTN_TILE)) + '</th></tr>';
+            rows.forEach(function (r) {
+                html += '<tr><td>' + esc(r.name) + '</td><td>' + fmt(r.a.nUsed, 0) + '</td><td>' + fmt(100 * r.a.obsShare, 1) + ' %</td><td>' + fmt(100 * r.a.expShare, 1) + ' %</td><td>' +
+                    ratioCell(r.a) + '</td><td>' + ratioCell(r.b) + '</td></tr>';
+            });
+            html += '</table><p class="rt-note">' + esc(t('mtnOutside')(outside)) + '</p>' +
+                '<div class="rt-method"><p>' + t('mtnCaveat') + '</p><p>' + t('mtnMethod') + '</p><p>' + t('srcPop') + '</p></div>';
+
+            const csv = ['group;reports;in_mountains;observed_share;expected_share_country;ratio_country;ci95_low;ci95_high;ratio_local;local_ci95_low;local_ci95_high'];
+            rows.forEach(function (r) {
+                csv.push([r.name, r.a.nUsed, r.a.observed, r.a.obsShare.toFixed(5), r.a.expShare.toFixed(5), r.a.ratio.toFixed(4), r.a.lo.toFixed(4), r.a.hi.toFixed(4),
+                    r.b.ratio.toFixed(4), r.b.lo.toFixed(4), r.b.hi.toFixed(4)].join(';'));
+            });
+            openModal(t('mtnTitle'), html, { name: 'uap_mountains_' + all.a.nUsed + '.csv', lines: csv });
+            state.charts.push(new Chart($('rt-chart-mtn').getContext('2d'), {
+                type: 'bar',
+                data: { labels: rows.map(function (r) { return r.name; }), datasets: [
+                    { label: t('mtnThObs'), data: rows.map(function (r) { return +(100 * r.a.obsShare).toFixed(2); }), backgroundColor: COLORS[0], borderRadius: 4, maxBarThickness: 46 },
+                    { label: t('mtnThExp'), data: rows.map(function (r) { return +(100 * r.a.expShare).toFixed(2); }), backgroundColor: NEUTRAL, borderRadius: 4, maxBarThickness: 46 }] },
+                options: barOptions('', '%', true)
+            }));
+        }).catch(noData).then(function () { busy('rt-mtn-run', false); });
+    }
+    // --- noční svícení: podíl hlášení podle úrovně svícení proti podílu obyvatel ---
+    function ensureLight() {
+        if (state.light) return Promise.resolve(state.light);
+        if (state.lightBusy) return state.lightBusy;
+        state.lightBusy = ensurePop().then(function () {
+            setStatus(t('rtStatusLight'));
+            return fetch('data/light.json', { cache: 'no-cache' });
+        }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(function (json) {
+                const Lg = RC.decodeLight(json, state.pop);
+                if (!Lg.aligned) throw new Error('light.json neodpovídá population.json');
+                state.light = Lg; state.lightBusy = null; setStatus(''); return Lg;
+            })
+            .catch(function (err) { state.lightBusy = null; setStatus(t('rtStatusErr'), true); console.warn('Badatelské nástroje: noční svícení se nepodařilo načíst:', err); throw err; });
+        return state.lightBusy;
+    }
+
+    function runLight() {
+        busy('rt-light-run', true);
+        return ensureLight().then(function () {
+            const P = state.pop, Lg = state.light, items = currentItems();
+            if (!items.length) throw new Error('nodata');
+            const cells = [], years = [], cls = [], us = [];
+            let outside = 0;
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i], c = cellIdxOf(it), k = lightOf(it);
+                if (c < 0 || k < 0 || !(it.year > 0)) { outside++; continue; }
+                cells.push(c); years.push(it.year); cls.push(k); us.push(P.isoCodes[P.iso[c]] === 'us' ? 1 : 0);
+            }
+            const run = function (k, onlyUs) {
+                const sel = [];
+                for (let j = 0; j < cells.length; j++) if (!onlyUs || us[j]) sel.push(j);
+                return RC.spatialCompare(P, Lg.shares[k], Int32Array.from(sel, function (j) { return cells[j]; }), sel.map(function (j) { return years[j]; }),
+                    { inside: Uint8Array.from(sel, function (j) { return cls[j] === k ? 1 : 0; }) });
+            };
+            const names = t('rtLightLong'), rows = [0, 1, 2, 3].map(function (k) { return { name: names[k], a: run(k, false), u: run(k, true) }; });
+            const ratioCell = function (r) { return r.expected > 0 ? fmt(r.ratio, 2) + '× <small>(' + fmt(r.lo, 2) + '–' + fmt(r.hi, 2) + ')</small>' : '–'; };
+            const word = function (r) { const v = RC.spatialVerdict(r); return t(v === 'more' ? 'lvMore' : (v === 'less' ? 'lvLess' : (v === 'none' ? 'lvNone' : 'lvWeak'))); };
+
+            let html = '<p class="rt-note">' + t('lightIntro') + '</p><div class="rt-cards">' + card(fmt(cells.length, 0), t('mtnN')) + card(String(Lg.year), t('lightCardYear')) + '</div>' +
+                '<h4>' + esc(t('lightHChart')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-light"></canvas></div>' +
+                '<table class="rt-table rt-table-first"><tr><th>' + esc(t('lightThClass')) + '</th><th>' + esc(t('lightThObs')) + '</th><th>' + esc(t('lightThExp')) + '</th><th>' +
+                esc(t('mtnThRatio')) + '</th><th>' + esc(t('lightThVerdict')) + '</th><th>' + esc(t('lightThUs')) + '</th></tr>';
+            rows.forEach(function (r) {
+                html += '<tr><td>' + esc(r.name) + '</td><td>' + fmt(100 * r.a.obsShare, 1) + ' %</td><td>' + fmt(100 * r.a.expShare, 1) + ' %</td><td>' + ratioCell(r.a) +
+                    '</td><td>' + esc(word(r.a)) + '</td><td>' + ratioCell(r.u) + '</td></tr>';
+            });
+            html += '</table><p class="rt-note">' + countTestNote(4) + '</p><p class="rt-note">' + esc(t('mtnOutside')(outside)) + '</p>' +
+                '<div class="rt-method"><p>' + t('lightCaveat') + '</p><p>' + t('lightMethod') + '</p><p>' + t('srcLight') + ' ' + t('srcPop') + '</p></div>';
+
+            const csv = ['night_light_class;reports_share;population_share;ratio;ci95_low;ci95_high;ratio_usa;usa_ci95_low;usa_ci95_high'];
+            rows.forEach(function (r, k) {
+                csv.push([k, r.a.obsShare.toFixed(5), r.a.expShare.toFixed(5), r.a.ratio.toFixed(4), r.a.lo.toFixed(4), r.a.hi.toFixed(4), r.u.ratio.toFixed(4), r.u.lo.toFixed(4), r.u.hi.toFixed(4)].join(';'));
+            });
+            openModal(t('lightTitle'), html, { name: 'uap_night_light_' + cells.length + '.csv', lines: csv });
+            state.charts.push(new Chart($('rt-chart-light').getContext('2d'), {
+                type: 'bar',
+                data: { labels: t('rtLightNames'), datasets: [
+                    { label: t('lightThObs'), data: rows.map(function (r) { return +(100 * r.a.obsShare).toFixed(2); }), backgroundColor: COLORS[0], borderRadius: 4, maxBarThickness: 46 },
+                    { label: t('lightThExp'), data: rows.map(function (r) { return +(100 * r.a.expShare).toFixed(2); }), backgroundColor: NEUTRAL, borderRadius: 4, maxBarThickness: 46 }] },
+                options: barOptions(t('lightThClass'), '%', true)
+            }));
+        }).catch(noData).then(function () { busy('rt-light-run', false); });
+    }
+
+    // Započítá n testů a vrátí upozornění na opakované testování
+    function countTestNote(n) { let k = 0; for (let i = 0; i < n; i++) k = countTest(); return t('tMulti')(k); }
+
+    // =========================================================================
+    // 9. UŽIVATELSKÉ ROZHRANÍ
     // =========================================================================
     function buildSourceOptions() {
         const sel = $('rt-src'); if (!sel) return false;
@@ -665,7 +1201,7 @@
         const css = document.createElement('style');
         css.textContent =
             '#panel-research{top:120px;left:340px;width:340px;}' +
-            '#panel-research h3{color:#4fc3f7;cursor:move;margin:0;padding-right:30px;}' +
+            '#panel-research h3{color:#4fc3f7;cursor:move;margin:0;padding-right:30px;box-sizing:border-box;}' +
             '#panel-research h4{margin:10px 0 2px;font-size:.9em;color:#4fc3f7;border-top:1px solid #444;padding-top:8px;}' +
             '#panel-research label{font-size:.9em;}' +
             '#panel-research .rt-check{cursor:pointer;display:flex;align-items:center;font-size:.9em;margin-top:6px;}' +
@@ -675,8 +1211,13 @@
             '#rt-status{font-size:.8em;color:#ffeb3b;min-height:1.2em;}#rt-tests{font-size:.78em;color:#aaa;margin-top:8px;}' +
             '#panel-research button:disabled{opacity:.5;cursor:wait;}' +
             '.rt-popup-line{margin-top:4px;}.rt-popup-ut{color:#aaa;font-size:.85em;}.rt-popup-expl{color:#ffcc80;}' +
-            '#rt-legend{position:fixed;left:50%;transform:translateX(-50%);bottom:42px;z-index:3500;display:none;gap:10px;align-items:center;' +
-            'background:rgba(33,33,33,.92);color:#f0f0f0;border:1px solid #555;border-radius:6px;padding:4px 10px;font-size:.8em;flex-wrap:wrap;max-width:94vw;}' +
+            '#rt-legend{position:fixed;left:50%;transform:translateX(-50%);bottom:42px;z-index:3500;display:none;' +
+            'background:rgba(33,33,33,.92);color:#f0f0f0;border:1px solid #555;border-radius:6px;padding:4px 10px;font-size:.8em;max-width:94vw;}' +
+            '.rt-legend-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}.rt-legend-row+.rt-legend-row{margin-top:4px;padding-top:4px;border-top:1px solid #555;}' +
+            '.rt-legend-item i.rt-sq{border-radius:2px;width:13px;height:13px;}' +
+            '#rt-grid-info{font-size:.8em;color:#aaa;min-height:1.1em;margin:2px 0 4px;}' +
+            '.rt-table-left td:nth-child(2),.rt-table-left th:nth-child(2),.rt-table-left td:first-child,.rt-table-first td:first-child,.rt-table-first th:first-child{text-align:left;}.rt-card-v small{font-size:.6em;font-weight:normal;color:#555;}' +
+            '#rt-modal details{margin:8px 0;}#rt-modal summary{cursor:pointer;color:#1a56b0;}' +
             '.rt-legend-item{display:inline-flex;align-items:center;gap:4px;}.rt-legend-item i{width:11px;height:11px;border-radius:50%;display:inline-block;border:1px solid #fff;}' +
             COLORS.map(function (c, i) { return '.rt-col-' + i + ' svg{fill:' + c + ' !important;stroke:#fff !important;filter:none !important;}'; }).join('') +
             '#rt-modal{display:none;position:fixed;z-index:9000;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,.85);overflow:auto;padding:70px 0 40px;box-sizing:border-box;backdrop-filter:blur(3px);}' +
@@ -715,6 +1256,14 @@
             '<h4 data-translate-key="rtSecLaunch"></h4>' +
             '<label for="rt-launch" data-translate-key="rtLaunchLabel"></label><select id="rt-launch">' + opt('all', 'rtLaunchAll') + opt('hide', 'rtLaunchHide') + opt('starlink', 'rtLaunchStarlink') + opt('launch', 'rtLaunchOnly') + '</select>' +
             '<button id="rt-launch-run" class="primary-button" data-translate-key="rtLaunchRun"></button>' +
+            '<h4 data-translate-key="rtSecPop"></h4>' +
+            '<label for="rt-grid" data-translate-key="rtGridLabel"></label><select id="rt-grid">' + opt('off', 'rtGridOff') + opt('count', 'rtGridCount') + opt('rate', 'rtGridRate') + '</select>' +
+            '<label for="rt-grid-min" data-translate-key="rtGridMinLabel"></label><select id="rt-grid-min"><option value="1000">1 000</option><option value="5000" selected>5 000</option><option value="20000">20 000</option><option value="100000">100 000</option></select>' +
+            '<div id="rt-grid-info"></div>' +
+            '<button id="rt-rates-run" class="primary-button" data-translate-key="rtRatesRun"></button>' +
+            '<button id="rt-mtn-run" class="primary-button" data-translate-key="rtMtnRun"></button>' +
+            '<label for="rt-light" data-translate-key="rtLightLabel"></label><select id="rt-light">' + opt('all', 'rtLightAll') + opt('0', 'rtLight0') + opt('1', 'rtLight1') + opt('2', 'rtLight2') + opt('3', 'rtLight3') + '</select>' +
+            '<button id="rt-light-run" class="primary-button" data-translate-key="rtLightRun"></button>' +
             '<h4 data-translate-key="rtSecEvents"></h4>' +
             '<label class="rt-check"><input type="checkbox" id="rt-events-show" checked><span data-translate-key="rtEventsShow"></span></label>' +
             '<details><summary data-translate-key="rtEventsList"></summary><ul id="rt-events-list"></ul></details>' +
@@ -743,6 +1292,23 @@
             ensureFlags().then(function () { state.launchFilter = want; redrawMap(); })
                 .catch(function (err) { self.value = 'all'; state.launchFilter = 'all'; setStatus(err && err.message === 'nodata' ? t('rtStatusNoData') : t('rtStatusErr'), true); });
         });
+        $('rt-grid').addEventListener('change', function () {
+            const want = this.value, self = this;
+            if (want === 'off') { state.gridMode = 'off'; removeGrid(); return; }
+            if (!data().length) { self.value = 'off'; setStatus(t('rtStatusNoData'), true); return; }
+            ensurePop().then(function () { state.gridMode = want; drawGrid(); })
+                .catch(function () { self.value = 'off'; state.gridMode = 'off'; });
+        });
+        $('rt-grid-min').addEventListener('change', function () { state.gridMinPop = +this.value; if (state.gridMode !== 'off') scheduleGrid(); });
+        $('rt-light').addEventListener('change', function () {
+            const want = this.value, self = this;
+            if (want === 'all') { state.lightFilter = 'all'; redrawMap(); return; }
+            ensureLight().then(function () { state.lightFilter = want; redrawMap(); })
+                .catch(function () { self.value = 'all'; state.lightFilter = 'all'; });
+        });
+        $('rt-light-run').addEventListener('click', runLight);
+        $('rt-rates-run').addEventListener('click', runRates);
+        $('rt-mtn-run').addEventListener('click', runMountains);
         $('rt-sun-run').addEventListener('click', runSun);
         $('rt-launch-run').addEventListener('click', runStarlink);
         $('rt-events-show').addEventListener('change', function () { state.showEvents = this.checked; redrawCharts(); });
@@ -761,9 +1327,10 @@
         if (!state.topSources) { const o = document.querySelector('#rt-src option[value="all"]'); if (o) o.textContent = t('rtSrcAll'); }
         const el = $('rt-tests'); if (el) el.textContent = state.tests ? t('rtTests')(state.tests) : '';
         renderEventList(); updateLegend(); redrawCharts();
+        if (state.gridStats) { const info = $('rt-grid-info'); if (info) info.textContent = t('rtGridInfo')(state.gridStats.inside, state.gridStats.outside, state.pop.res * state.gridStats.step); }
     }
 
-    const layer = { passesFilter: passesFilter, popupHtml: popupHtml, exportFields: exportFields, colorModeActive: colorModeActive, glColor: glColor, classicIcon: classicIcon, resetFilter: resetFilter };
+    const layer = { passesFilter: passesFilter, popupHtml: popupHtml, exportFields: exportFields, colorModeActive: colorModeActive, glColor: glColor, classicIcon: classicIcon, resetFilter: resetFilter, onDataShown: onDataShown };
 
     function init() {
         buildUi();
@@ -788,7 +1355,7 @@
     if (root.UAPLayers) root.UAPLayers.register(layer);
     root.RT = {
         state: state, layer: layer, ensureSun: ensureSun, ensureLaunches: ensureLaunches, ensureFlags: ensureFlags,
-        runSun: runSun, runStarlink: runStarlink, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
+        runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
         eventsForTimeline: eventsForTimeline, fmt: fmt
     };
 
