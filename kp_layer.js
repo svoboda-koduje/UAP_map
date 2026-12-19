@@ -946,6 +946,9 @@
         resetFilter: resetFilter, runAnalysis: runAnalysis, valueFor: valueFor, locateItem: locateItem
     };
 
+    // Přihlášení do registru analytických vrstev (filtr, bublina bodu, export, obarvení) - viz index.html
+    if (root.UAPLayers) root.UAPLayers.register(root.KP);
+
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 

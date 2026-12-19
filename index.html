@@ -1466,6 +1466,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
             <li><button class="nav-btn" onclick="togglePanel('panel-analysis')" data-translate-key="menuAnalysis">📊 Analýza pro konkrétní státy</button></li>
             <li><button class="nav-btn" onclick="togglePanel('panel-spatial')" data-translate-key="menuSpatial">🗺️ Filtrovat zobrazení v pohoří</button></li>
             <li><button class="nav-btn" onclick="togglePanel('panel-kp')" data-translate-key="menuKp">🧲 Geomagnetická aktivita (Kp index)</button></li>
+            <li><button class="nav-btn" onclick="togglePanel('panel-research')" data-translate-key="menuResearchTools">🔬 Badatelské nástroje</button></li>
 
             <li><button class="nav-btn" onclick="togglePanel('news-panel')" data-translate-key="menuNews">📡 Live News</button></li>
             <li><button class="nav-btn" onclick="togglePanel('archive-panel')" data-translate-key="menuResearch">🛠️ Badatelna</button></li>
@@ -1500,6 +1501,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
                     <li><a href="https://cs.wikipedia.org/wiki/UFO" target="_blank" rel="noopener noreferrer">Wikipedie</a></li>
                     <li><a href="https://github.com/richgel999/uap_resources" target="_blank" rel="noopener noreferrer">Richard Geldreich</a></li>
                     <li><a href="https://kp.gfz.de/en/" target="_blank" rel="noopener">GFZ Potsdam – Kp index</a> (Matzka et al. 2021, CC BY 4.0)</li>
+                    <li><a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">GCAT – starty raket</a> (J. McDowell, CC BY 4.0)</li>
                 </ul>
             </div>
         </details>
@@ -1834,7 +1836,43 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
             <strong id="visit-counter">...</strong>
         </span>
     </div>
+    <!-- Výpočetní jádro badatelských nástrojů (rozbor polí v popisech, čas, Slunce, statistika) - viz research_core.js -->
+    <script src="research_core.js?v=1"></script>
     <script>
+        // === REGISTR ANALYTICKÝCH VRSTEV ===
+        // Každá vrstva (Kp index, badatelské nástroje…) se sem přihlásí a může přidat filtr,
+        // řádek do bubliny bodu, sloupce do exportu CSV a vlastní obarvení bodů. Mapa pak
+        // nemusí žádnou vrstvu znát jménem. Vrstva je objekt s volitelnými funkcemi:
+        // passesFilter(item), popupHtml(item), exportFields(item), colorModeActive(),
+        // glColor(item), classicIcon(item, iconDetails), resetFilter().
+        window.UAPLayers = (function () {
+            const list = [];
+            return {
+                list: list,
+                register: function (layer) { if (layer && list.indexOf(layer) < 0) list.push(layer); },
+                pass: function (item) {
+                    for (let i = 0; i < list.length; i++) if (list[i].passesFilter && !list[i].passesFilter(item)) return false;
+                    return true;
+                },
+                popup: function (item) {
+                    let html = '';
+                    for (let i = 0; i < list.length; i++) if (list[i].popupHtml) html += list[i].popupHtml(item) || '';
+                    return html;
+                },
+                exportFields: function (item) {
+                    const out = {};
+                    for (let i = 0; i < list.length; i++) if (list[i].exportFields) Object.assign(out, list[i].exportFields(item));
+                    return out;
+                },
+                // Obarvovat body smí vždy jen jedna vrstva: první, která má obarvení zapnuté
+                colorLayer: function () {
+                    for (let i = 0; i < list.length; i++) if (list[i].colorModeActive && list[i].colorModeActive()) return list[i];
+                    return null;
+                },
+                reset: function () { for (let i = 0; i < list.length; i++) if (list[i].resetFilter) list[i].resetFilter(); }
+            };
+        })();
+
         // === UNIVERZÁLNÍ FUNKCE PRO ZOBRAZENÍ NAČÍTÁNÍ (LOADER) ===
 // customAction: Funkce, která se má provést (např. resetFilters, updateMarkers...)
 // customText: Text, který se má zobrazit (volitelné)
@@ -2031,6 +2069,15 @@ function updateMapWithLoader(customAction = null, customText = null) {
                     <p>Analytická vrstva pro badatele: porovnává pozorování s planetárním indexem geomagnetické aktivity Kp (GFZ Potsdam, data od roku 1932).<br>
                     <strong>Obarvit body podle Kp / Filtr podle Kp:</strong> Zobrazí, za jaké geomagnetické situace k pozorování došlo; hodnota Kp je také v bublině každého bodu a v CSV exportu.<br>
                     <strong>Spustit analýzu:</strong> Pro právě vyfiltrovaná data (stát, tvar, období, kategorie…) porovná skutečný podíl pozorování při zvýšeném Kp s očekáváním a otestuje rozdíl permutačním testem. Součástí výstupu je graf dnů kolem nástupu geomagnetických bouří a popis metodiky včetně omezení.</p>
+
+                    <h4>7c. Panel: 🔬 Badatelské nástroje</h4>
+                    <p>Filtry a rozbory, které pomáhají oddělit běžná vysvětlení od zbytku. Platí spolu s ostatními filtry mapy.<br>
+                    <strong>Zdroj a vysvětlení:</strong> Část záznamů pochází z katalogu, který uvádí zdroj (například NUFORC, Blue Book, CUFOS) a u některých případů i vysvětlení (meteor, letadlo, balón…). Podle obojího lze filtrovat i obarvit body. Údaje jsou také v bublině bodu a v CSV exportu.<br>
+                    <strong>Slunce a denní doba:</strong> Místní čas pozorování se převede na světový čas podle časového pásma a spočítá se výška Slunce. Lze zobrazit jen pozorování ve dne, za soumraku, v noci nebo do dvou hodin po západu Slunce. Rozbor ukáže, kolik hlášení na kterou dobu připadá ve srovnání s její délkou.<br>
+                    <strong>Starty raket a Starlink:</strong> Označí hlášení, která časem a místem odpovídají startu rakety (do 1000 km a v okně od 30 minut před startem do 2 hodin po něm), a hlášení od května 2019, jejichž popis odpovídá řadě družic Starlink. Test ukáže, zda hlášení ve dnech po startech Starlinku přibývá.<br>
+                    <strong>Kulturní a mediální události:</strong> Do grafů počtu hlášení po letech a do časové osy přehrávače se kreslí značky událostí (filmy, články, slyšení v Kongresu), které mohly počet hlášení ovlivnit.<br>
+                    <strong>Významnost časových podmínek:</strong> V přehrávači lze u podmínek úplněk, nov, meteorické roje, víkendy a dny ohňostrojů otestovat, zda je v takových dnech hlášení více, než odpovídá náhodě.<br>
+                    Souvislost v čase ani místě sama o sobě nic nedokazuje. Při mnoha testech vyjde některý „významně“ jen náhodou.</p>
 
                     <h4>8. Panel: 📡 Live News/Aktuální zprávy</h4>
                     <p>Mapa se umí připojit k RSS kanálu Google News.<br>
@@ -2498,6 +2545,15 @@ Používáním webu UAP/UFO MAPA souhlasíte s tím, že budete vázáni těmito
                     <p>Research layer comparing sightings with the planetary geomagnetic Kp index (GFZ Potsdam, data since 1932).<br>
                     <strong>Colour points by Kp / Kp filter:</strong> Shows the geomagnetic conditions at the time of each sighting; the Kp value also appears in every point popup and in the CSV export.<br>
                     <strong>Run analysis:</strong> For the currently filtered data (country, shape, period, category…) compares the real share of sightings at elevated Kp with the expectation and tests the difference with a permutation test. The output includes a chart of days around geomagnetic storm onsets and a description of the method and its limitations.</p>
+
+                    <h4>7c. Panel: 🔬 Research tools</h4>
+                    <p>Filters and analyses that help separate ordinary explanations from the rest. They combine with the other map filters.<br>
+                    <strong>Source and explanation:</strong> Part of the records comes from a catalogue that gives the source (for example NUFORC, Blue Book, CUFOS) and, for some cases, an explanation (meteor, aircraft, balloon…). You can filter and colour the points by both. The values are also shown in the point popup and in the CSV export.<br>
+                    <strong>Sun and time of day:</strong> The local time of a sighting is converted to universal time by time zone and the altitude of the Sun is computed. You can show only sightings in daylight, in twilight, at night or within two hours after sunset. The analysis shows how many reports fall into each period compared with its length.<br>
+                    <strong>Rocket launches and Starlink:</strong> Marks reports that match a rocket launch in time and place (within 1000 km and from 30 minutes before the launch to 2 hours after it), and reports since May 2019 whose description matches a row of Starlink satellites. A test shows whether reports increase on the days after Starlink launches.<br>
+                    <strong>Cultural and media events:</strong> Charts of reports by year and the player timeline show markers of events (films, articles, congressional hearings) that may have influenced the number of reports.<br>
+                    <strong>Significance of time conditions:</strong> In the player, the conditions full moon, new moon, meteor showers, weekends and fireworks dates can be tested for whether such days have more reports than chance would give.<br>
+                    An association in time or place proves nothing by itself. With many tests, some will come out “significant” by chance alone.</p>
 
                     <h4>8. Panel: 📡 Live News</h4>
                     <p>The map can connect to the Google News RSS feed.<br>
@@ -4041,7 +4097,22 @@ function loadDataWithPapaParse() {
                         const city_part = (columns[FIXED_COLUMNS.city] || '').trim();
                         const raw_state = (columns[FIXED_COLUMNS.state] || '').trim().toLowerCase();
                         let raw_country = (columns[FIXED_COLUMNS.country] || '').trim().toLowerCase();
-                        const comment = (columns[7] || "").trim().replace(/&#44;/g, ',').replace(/&amp;/g, '&');
+                        // Katalogové záznamy mají ve sloupci země kód oblasti (CN = Kanada, AU = Oceánie,
+                        // CA = Střední Amerika) a část má sloupce posunuté (ve sloupci země je stát USA).
+                        // Bez opravy se 20 tisíc kanadských hlášení počítalo k Číně.
+                        let state_code = raw_state, place_detail = raw_state;
+                        if (window.RC) {
+                            const geoFix = window.RC.fixCatalogGeo(columns[FIXED_COLUMNS.country], raw_state, lat, lon);
+                            if (geoFix) {
+                                raw_country = geoFix.country;
+                                if (geoFix.state) { state_code = geoFix.state; place_detail = [raw_state, geoFix.state].filter(Boolean).join(', '); }
+                            }
+                        }
+                        let comment = (columns[7] || "").trim().replace(/&#44;/g, ',').replace(/&amp;/g, '&');
+                        // Pole "Type | Color | Sound | Explanation | Source | Author" na konci popisu
+                        // oddělit od textu a uložit jako vlastnosti záznamu (viz research_core.js)
+                        const meta = window.RC ? window.RC.parseMeta(comment) : null;
+                        if (meta) comment = meta.text;
 
                         // === OPRAVA: Extrakce země z textu ===
                         let extractedCountry = raw_country;
@@ -4076,7 +4147,7 @@ function loadDataWithPapaParse() {
                         let finalCountryCode = cleaningMap[extractedCountry] || extractedCountry;
 
                         // Fallback pro USA státy
-                        if ((!finalCountryCode || finalCountryCode === '') && usStates.has(raw_state)) {
+                        if ((!finalCountryCode || finalCountryCode === '') && usStates.has(state_code)) {
                             finalCountryCode = 'us';
                         }
                         
@@ -4090,15 +4161,21 @@ function loadDataWithPapaParse() {
                             lat: lat,
                             lon: lon,
                             shape: shape,
-                            city: [city_part, raw_state, raw_country].filter(Boolean).join(', '),
+                            city: [city_part, place_detail, raw_country].filter(Boolean).join(', '),
                             comment: comment,
                             country: finalCountryCode, // Zde teď bude správně 'nz', 'pl' atd.
-                            state: raw_state,
+                            state: state_code,
                             year: year,
                             month: month,
                             hour: hour,
                             archive_id: archive_id,
-                            category: category_val
+                            category: category_val,
+                            src: meta ? meta.source : null,      // zdroj záznamu (např. UFOReportCtr, BlueBook1)
+                            typ: meta ? meta.type : null,        // kód typu případu z katalogu
+                            expl: meta ? meta.expl : null,       // vysvětlení uvedené v katalogu (Meteor, Aircraft…)
+                            snd: meta ? meta.sound : null,       // zvuk (NoSound, Humming…)
+                            col: meta ? meta.color : null,       // barva
+                            auth: meta ? meta.author : null      // autor záznamu
                         };
 
                         if (archive_id) archiveIdLookup[archive_id] = { lat: lat, lon: lon, city: dataObject.city };
@@ -4805,7 +4882,10 @@ function applyAllFilters(data, opts) {
         filteredData = data.filter(item => {
             // Prioritní filtr Regionu
             if (regionCodes) {
-                if (!regionCodes.has(item.country) && !regionCodes.has(item.state)) {
+                // OPRAVA: kód státu se s kódy zemí porovnává jen tehdy, když záznam nemá uvedenou zemi.
+                // Dříve se americké státy pletly se zeměmi (DE = Delaware i Německo, IN = Indiana i Indie…),
+                // takže se do Evropy, Asie a Afriky počítaly tisíce hlášení z USA.
+                if (!regionCodes.has(item.country) && !(!item.country && regionCodes.has(item.state))) {
                     return false;
                 }
             }
@@ -4832,11 +4912,11 @@ function applyAllFilters(data, opts) {
 
             // Textové hledání
             if (searchText !== "") {
-                const haystack = (item.comment + " " + item.city + " " + item.shape).toLowerCase();
+                const haystack = (item.comment + " " + item.city + " " + item.shape + " " + (item.src || "") + " " + (item.expl || "")).toLowerCase();
                 if (!haystack.includes(searchText)) return false;
             }
-            // Filtr podle geomagnetické aktivity (vrstva Kp, viz kp_layer.js)
-            if (window.KP && !window.KP.passesFilter(item)) return false;
+            // Filtry analytických vrstev (Kp index, badatelské nástroje) - viz registr UAPLayers
+            if (!window.UAPLayers.pass(item)) return false;
             return true;
         });
     }
@@ -4916,8 +4996,9 @@ function updateMarkers(data, skipFilters = false) {
                     try {
                         const shapeKey = item.shape || 'other';
                         const iconDetails = _iconDetailsCache[shapeKey] || (_iconDetailsCache[shapeKey] = getIconDetails(shapeKey));
-                        const icon = (window.KP && window.KP.colorModeActive())
-                            ? window.KP.classicIcon(item, iconDetails)
+                        const colorLayer = window.UAPLayers.colorLayer();
+                        const icon = colorLayer
+                            ? colorLayer.classicIcon(item, iconDetails)
                             : (iconCache[iconDetails.category] || iconCache.other);
                         
                         const m = L.marker([item.lat, item.lon], { icon: icon });
@@ -4957,7 +5038,7 @@ function updateMarkers(data, skipFilters = false) {
                             <strong>${langData.popupDate}</strong> ${escapeHtml(item.dt || langData.unknown)}<br>
                             <strong>${langData.popupCity}</strong> ${escapeHtml(item.city || langData.unknown)}<br>
                             <strong>${langData.popupShape}</strong> ${escapeHtml(item.shape || langData.unknown)}<br>
-                            ${window.KP ? window.KP.popupHtml(item) : ''}
+                            ${window.UAPLayers.popup(item)}
                             ${archiveBtn}
 
                             <hr style="clear: both; border-color: #555;">
@@ -4989,7 +5070,7 @@ function updateMarkers(data, skipFilters = false) {
             function renderWebGLPoints(data) {
                 const points = [];
                 const colors = [];
-                const kpColorMode = !!(window.KP && window.KP.colorModeActive());
+                const colorLayer = window.UAPLayers.colorLayer();
                 
                 data.forEach(item => {
                     points.push([item.lat, item.lon]);
@@ -4997,7 +5078,7 @@ function updateMarkers(data, skipFilters = false) {
                     let color = { r:0.6, g:0.6, b:0.6 }; 
                     const s = (item.shape || '').toLowerCase();
                     
-                    if (kpColorMode) color = window.KP.glColor(item); // vrstva Kp: barva podle geomagnetické aktivity
+                    if (colorLayer) color = colorLayer.glColor(item); // obarvení podle analytické vrstvy (Kp, zdroj záznamu…)
                     else if (s.includes('light')) color = {r:1, g:0.9, b:0.2}; 
                     else if (s.includes('triangle')) color = {r:1, g:0.6, b:0}; 
                     else if (s.includes('circle') || s.includes('sphere')) color = {r:0, g:0.7, b:0.8}; 
@@ -5055,7 +5136,7 @@ function updateMarkers(data, skipFilters = false) {
                                 <strong>${langData.popupDate}</strong> ${escapeHtml(item.dt || langData.unknown)}<br>
                                 <strong>${langData.popupCity}</strong> ${escapeHtml(item.city || langData.unknown)}<br>
                                 <strong>${langData.popupShape}</strong> ${escapeHtml(item.shape || langData.unknown)}<br>
-                                ${window.KP ? window.KP.popupHtml(item) : ''}
+                                ${window.UAPLayers.popup(item)}
                                 ${archiveBtn}
 
                                 <hr style="clear: both; border-color: #555;">
@@ -5915,8 +5996,7 @@ async function exportFilteredToCSV() {
                         lon: 'lon'
                     };
 
-                    // Vrstva Kp: jsou-li načtena data Kp, přidají se sloupce kp_ut_date, kp_3h, kp_day_max, ap_day
-                    const kpExport = !!(window.KP && window.KP.state && window.KP.state.kp);
+                    // Analytické vrstvy přidají své sloupce (Kp: kp_ut_date, kp_3h…; badatelské nástroje: zdroj, vysvětlení…)
                     const exportArray = dataToExport.map(item => Object.assign({
                         [headers.datum_cas]: item.dt,
                         [headers.misto]: item.city,
@@ -5927,7 +6007,7 @@ async function exportFilteredToCSV() {
                         [headers.rok]: item.year,
                         [headers.lat]: item.lat,
                         [headers.lon]: item.lon
-                    }, kpExport ? window.KP.exportFields(item) : {}));
+                    }, window.UAPLayers.exportFields(item)));
 
                     const csv = Papa.unparse(exportArray, {
                         delimiter: ";",
@@ -6417,8 +6497,8 @@ if (resetMtnBtn) {
                 document.getElementById('stats-output').style.display = 'none';
                 document.getElementById('hide-stats').style.display = 'none';
 
-                // 5b. Resetovat filtr a obarvení podle Kp (vrstva Kp)
-                if (window.KP) window.KP.resetFilter();
+                // 5b. Resetovat filtry a obarvení analytických vrstev (Kp, badatelské nástroje)
+                window.UAPLayers.reset();
 
                 // 6. Aktualizovat mapu s původními daty (allData)
                 updateMarkers(allData);
@@ -9057,8 +9137,10 @@ Odpověz česky, stručně a formou odrážek.`;
     });
 </script>
 <!-- Analytická vrstva: geomagnetická aktivita (Kp index) - viz kp_layer.js, kp_update.py, kp_data.json -->
-<script src="kp_layer.js?v=3"></script>
+<script src="kp_layer.js?v=4"></script>
+<!-- Badatelské nástroje: zdroj a vysvětlení, Slunce a denní doba, starty raket a Starlink, kulturní události -->
+<script src="research_tools.js?v=1"></script>
 <!-- Rozšířený badatelský přehrávač (krok rok/měsíc/den, kumulace, časové podmínky vč. Kp, časová osa) -->
-<script src="timeline_pro.js?v=1"></script>
+<script src="timeline_pro.js?v=2"></script>
 </body>
 </html>

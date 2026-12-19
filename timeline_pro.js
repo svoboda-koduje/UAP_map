@@ -45,6 +45,10 @@
             kpSpan: function (n, t, mean) { return 'dnů s Kp ≥ ' + t + ': ' + n + ', průměr denních maxim ' + mean; },
             legend: 'Sloupce: počet pozorování · žlutá čára: Kp (0–9) · klik = skok v čase',
             legendNoKp: 'Sloupce: počet pozorování · klik = skok v čase',
+            legendEv: ' · přerušované čáry: události (najeďte myší)',
+            testBtn: 'Otestovat významnost podmínky', testBusy: 'Počítám…',
+            testOut: function (o, e, r, lo, hi, p) { return 'Ve dnech splňujících podmínku: ' + o + ' hlášení, očekáváno ' + e + ' (' + r + '×; 95 % náhodných výsledků ' + lo + '–' + hi + '×; p ' + p + ').'; },
+            testMulti: function (n) { return 'Toto je ' + n + '. test v této relaci. Zhruba jeden z dvaceti vyjde „významně“ jen náhodou.'; },
             hint: 'Přehrávač respektuje všechny zapnuté filtry mapy. Obarvení bodů podle Kp zapnete v panelu Geomagnetická aktivita.'
         },
         en: {
@@ -66,6 +70,10 @@
             kpSpan: function (n, t, mean) { return 'days with Kp ≥ ' + t + ': ' + n + ', mean daily maximum ' + mean; },
             legend: 'Bars: number of sightings · yellow line: Kp (0–9) · click = seek',
             legendNoKp: 'Bars: number of sightings · click = seek',
+            legendEv: ' · dashed lines: events (hover)',
+            testBtn: 'Test the significance of the condition', testBusy: 'Computing…',
+            testOut: function (o, e, r, lo, hi, p) { return 'On days meeting the condition: ' + o + ' reports, ' + e + ' expected (' + r + '×; 95% of random outcomes ' + lo + '–' + hi + '×; p ' + p + ').'; },
+            testMulti: function (n) { return 'This is test no. ' + n + ' in this session. About one in twenty comes out “significant” by chance alone.'; },
             hint: 'The player respects all active map filters. Turn on Kp colouring in the Geomagnetic activity panel.'
         }
     };
@@ -245,7 +253,52 @@
             const x = ((S.keys[S.pos] - S.firstKey + 0.5) / (S.lastKey - S.firstKey + 1)) * w;
             g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
         }
-        const lg = $('tl-legend'); if (lg) lg.textContent = B.hasKp ? t('legend') : t('legendNoKp');
+        // Kulturní a mediální události (viz Badatelské nástroje): přerušované svislé čáry
+        const evs = eventList();
+        S.evX = [];
+        if (evs.length) {
+            g.save(); g.strokeStyle = '#e1bee7'; g.lineWidth = 1; g.setLineDash([3, 3]);
+            const span = S.lastKey - S.firstKey + 1;
+            evs.forEach(function (ev) {
+                const k = keyOfDay(ev.day, S.step);
+                if (k < S.firstKey || k > S.lastKey) return;
+                const x = ((k - S.firstKey + 0.5) / span) * w;
+                g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
+                S.evX.push({ x: x, ev: ev });
+            });
+            g.restore();
+        }
+        const lg = $('tl-legend'); if (lg) lg.textContent = (B.hasKp ? t('legend') : t('legendNoKp')) + (S.evX.length ? t('legendEv') : '');
+    }
+    function eventList() { return (root.RT && root.RT.eventsForTimeline) ? root.RT.eventsForTimeline() : []; }
+
+    // ------------------------------------------------------------------ významnost časové podmínky
+    // Podmínky určené jen kalendářem jdou otestovat. Vlny hlášení ne (jsou určené samotnými počty,
+    // test by byl důkazem kruhem) a Kp má vlastní, podrobnější test v panelu Geomagnetická aktivita.
+    const TESTABLE = { moon_full: 1, moon_new: 1, meteors: 1, weekend: 1, no_fireworks: 1 };
+    function runTest() {
+        const out = $('tl-test-out'), btn = $('tl-test');
+        if (!root.RC || !TESTABLE[S.cond] || !out) return;
+        btn.disabled = true; out.style.display = 'block'; out.textContent = t('testBusy');
+        setTimeout(function () {
+            try {
+                let y0 = parseInt($('timeline-start-year').value, 10), y1 = parseInt($('timeline-end-year').value, 10);
+                if (!(y0 >= 1900)) y0 = 1900; if (!(y1 <= 2030)) y1 = 2030; if (y1 < y0) { const x = y0; y0 = y1; y1 = x; }
+                const base = applyAllFilters(allData, { yearMin: y0, yearMax: y1 }), cond = makeCondition(base), days = [];
+                for (let i = 0; i < base.length; i++) { const d = dayNum(base[i]); if (d !== null) days.push(d); }
+                const res = root.RC.shiftTest(days, function (d) { return cond(null, d); });
+                const loc = lang() === 'cs' ? 'cs-CZ' : 'en-US';
+                const f = function (x, d) { return Number(x).toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d }); };
+                const n = root.RT ? root.RT.countTest() : 0;
+                const v = root.RT ? root.RT.describeTest(res) : { text: '' };
+                out.textContent = '';
+                const a = document.createElement('strong'); a.textContent = v.text;
+                const b = document.createElement('div'); b.textContent = t('testOut')(f(res.observed, 0), f(res.expected, 0), f(res.ratio, 3), f(res.nullLo, 3), f(res.nullHi, 3), res.p < 0.001 ? '< ' + f(0.001, 3) : '= ' + f(res.p, 3));
+                const c = document.createElement('div'); c.style.color = '#999'; c.textContent = n ? t('testMulti')(n) : '';
+                out.appendChild(a); out.appendChild(b); out.appendChild(c);
+            } catch (e) { out.textContent = String(e && e.message || e); }
+            btn.disabled = false;
+        }, 30);
     }
 
     // ------------------------------------------------------------------ vykreslení kroku
@@ -396,6 +449,8 @@
             '#tl-legend{font-size:.72em;color:#888;margin:2px 0 10px;}#tl-opts label{display:block;margin-top:8px;font-size:.9em;}' +
             '#tl-opts select,#tl-opts input[type=number]{margin-top:3px;}#tl-opts .tl-row{display:flex;gap:8px;}#tl-opts .tl-row>div{flex:1;}' +
             '#tl-opts .tl-check{display:flex;align-items:center;cursor:pointer;margin-top:10px;}#tl-opts .tl-check input{width:auto;margin:0 10px 0 0;}' +
+            '#tl-test{margin-top:8px;background:#455a64;}#tl-test:disabled{opacity:.5;cursor:wait;}' +
+            '#tl-test-out{display:none;font-size:.8em;color:#ddd;background:#262626;border-left:3px solid #4fc3f7;border-radius:3px;padding:6px 8px;margin-top:6px;}' +
             '#tl-hint{font-size:.75em;color:#888;margin:10px 0 14px;padding-bottom:12px;border-bottom:1px solid #444;}';
         document.head.appendChild(css);
 
@@ -417,6 +472,7 @@
             '<label for="tl-cond" data-tl="cond"></label><select id="tl-cond">' + conds.map(function (c) { return '<option value="' + c + '" data-tl="c_' + c + '"></option>'; }).join('') + '</select>' +
             '<div class="tl-row"><div id="tl-t-box" style="display:none;"><label for="tl-t" data-tl="condT"></label><select id="tl-t">' + [4, 5, 6, 7, 8].map(function (n) { return '<option value="' + n + '"' + (n === 5 ? ' selected' : '') + '>Kp ≥ ' + n + '</option>'; }).join('') + '</select></div>' +
             '<div id="tl-n-box" style="display:none;"><label for="tl-n" data-tl="condN"></label><input type="number" id="tl-n" min="0" max="10" value="2"></div></div>' +
+            '<div id="tl-test-box" style="display:none;"><button id="tl-test" class="custom-button" data-tl="testBtn"></button><div id="tl-test-out" role="status"></div></div>' +
             '<label class="tl-check"><input type="checkbox" id="tl-skip" checked><span data-tl="skip"></span></label>' +
             '<div id="tl-hint" data-tl="hint"></div>';
         nav.insertAdjacentElement('afterend', opts);
@@ -431,6 +487,14 @@
         $('tl-prev').addEventListener('click', function () { stepBy(-1); });
         $('tl-next').addEventListener('click', function () { stepBy(1); });
         $('tl-scrub').addEventListener('input', function () { seek(parseInt(this.value, 10) || 0); });
+        $('tl-test').addEventListener('click', runTest);
+        // najetí myší na značku události v časové ose ukáže její název
+        $('tl-chart').addEventListener('mousemove', function (e) {
+            const x = e.clientX - this.getBoundingClientRect().left;
+            let best = null, bd = 5;
+            (S.evX || []).forEach(function (p) { const d = Math.abs(p.x - x); if (d < bd) { bd = d; best = p.ev; } });
+            this.title = best ? best.date.slice(0, 4) + ': ' + (best.title[lang()] || best.title.en) : '';
+        });
         $('tl-chart').addEventListener('click', function (e) {
             const r = this.getBoundingClientRect(), frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
             ensureBuilt().then(function (ok) {
@@ -456,7 +520,7 @@
         // změna kteréhokoli jiného filtru mapy => data přehrávače je třeba připravit znovu
         document.addEventListener('change', function (e) {
             const id = e.target && e.target.id;
-            if (id && /^(shape-filter|season-filter|timeofday-filter|show-cat-|kp-filter|kp-metric|kp-use-lon|country-filter|comment-search)/.test(id)) markDirty();
+            if (id && /^(shape-filter|season-filter|timeofday-filter|show-cat-|kp-filter|kp-metric|kp-use-lon|country-filter|comment-search|rt-src|rt-expl|rt-sun|rt-launch)/.test(id)) markDirty();
         });
         document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.stepper-btn,#reset-filters,.reset-data-btn,.reset-analysis-btn,#apply-filters')) markDirty(); });
         if (typeof root.adjustTimelineYear === 'function') { const orig = root.adjustTimelineYear; root.adjustTimelineYear = function () { const r = orig.apply(this, arguments); markDirty(); return r; }; }
@@ -466,6 +530,8 @@
         $('tl-win-box').style.display = S.mode === 'window' ? 'block' : 'none';
         $('tl-t-box').style.display = (S.cond === 'kp_ge' || S.cond === 'storm_window') ? 'block' : 'none';
         $('tl-n-box').style.display = S.cond === 'storm_window' ? 'block' : 'none';
+        $('tl-test-box').style.display = (TESTABLE[S.cond] && root.RC) ? 'block' : 'none';
+        const out = $('tl-test-out'); if (out) { out.style.display = 'none'; out.textContent = ''; }
     }
 
     function refreshTexts() {
@@ -495,7 +561,7 @@
         if (nav) nav.addEventListener('click', function () { setTimeout(function () { if (S.bins) buildBins(); else drawChart(); }, 400); });
     }
 
-    root.TimelinePro = { state: S, play: play, pause: pause, stop: stop, seek: seek, stepBy: stepBy, build: build, markDirty: markDirty, _moonAge: moonAge, _dayNum: dayNum };
+    root.TimelinePro = { state: S, play: play, pause: pause, stop: stop, seek: seek, stepBy: stepBy, build: build, markDirty: markDirty, redraw: drawChart, runTest: runTest, _moonAge: moonAge, _dayNum: dayNum };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(window);

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "note": "Ručně sestavený seznam událostí, které mohly ovlivnit počet hlášení (média, úřady, technika). Kategorie: media, official, event, tech. Pole approx = datum je jen přibližné.",
+  "events": [
+    {"date": "1947-06-24", "cat": "event", "short": {"cs": "Arnold", "en": "Arnold"}, "title": {"cs": "Pozorování Kennetha Arnolda u Mount Rainier, vznik pojmu „létající talíř“", "en": "Kenneth Arnold sighting near Mount Rainier; the term “flying saucer” is born"}},
+    {"date": "1947-07-08", "cat": "media", "short": {"cs": "Roswell", "en": "Roswell"}, "title": {"cs": "Tisková zpráva letecké základny Roswell o nálezu „létajícího disku“", "en": "Roswell Army Air Field press release about a recovered “flying disc”"}},
+    {"date": "1952-03-01", "cat": "official", "approx": true, "short": {"cs": "Blue Book", "en": "Blue Book"}, "title": {"cs": "Americké letectvo zahajuje projekt Blue Book", "en": "US Air Force starts Project Blue Book"}},
+    {"date": "1952-07-19", "cat": "event", "short": {"cs": "Washington", "en": "Washington"}, "title": {"cs": "Vlna pozorování nad Washingtonem, D.C. (19.–27. července)", "en": "Washington, D.C. sightings wave (19–27 July)"}},
+    {"date": "1957-10-04", "cat": "tech", "short": {"cs": "Sputnik", "en": "Sputnik"}, "title": {"cs": "Start Sputniku 1, začátek kosmického věku", "en": "Launch of Sputnik 1, start of the space age"}},
+    {"date": "1966-03-20", "cat": "media", "short": {"cs": "Michigan", "en": "Michigan"}, "title": {"cs": "Pozorování v Michiganu a vysvětlení „bahenní plyn“, následně slyšení v Kongresu", "en": "Michigan sightings and the “swamp gas” explanation, followed by a congressional hearing"}},
+    {"date": "1969-01-09", "cat": "official", "short": {"cs": "Condon", "en": "Condon"}, "title": {"cs": "Zveřejnění Condonovy zprávy", "en": "Condon Report released"}},
+    {"date": "1969-12-17", "cat": "official", "short": {"cs": "konec BB", "en": "BB ends"}, "title": {"cs": "Oznámeno ukončení projektu Blue Book", "en": "Termination of Project Blue Book announced"}},
+    {"date": "1973-10-11", "cat": "event", "short": {"cs": "vlna 1973", "en": "1973 wave"}, "title": {"cs": "Podzimní vlna hlášení v USA (případ Pascagoula)", "en": "Autumn wave of reports in the USA (Pascagoula case)"}},
+    {"date": "1977-11-16", "cat": "media", "short": {"cs": "Blízká setkání", "en": "Close Enc."}, "title": {"cs": "Premiéra filmu Blízká setkání třetího druhu", "en": "Premiere of Close Encounters of the Third Kind"}},
+    {"date": "1982-06-11", "cat": "media", "short": {"cs": "E.T.", "en": "E.T."}, "title": {"cs": "Premiéra filmu E.T. – Mimozemšťan", "en": "Premiere of E.T. the Extra-Terrestrial"}},
+    {"date": "1987-02-01", "cat": "media", "approx": true, "short": {"cs": "Communion", "en": "Communion"}, "title": {"cs": "Vychází kniha Communion Whitleyho Striebera", "en": "Whitley Strieber's book Communion is published"}},
+    {"date": "1989-11-29", "cat": "event", "short": {"cs": "Belgie", "en": "Belgium"}, "title": {"cs": "Začátek belgické vlny pozorování", "en": "Start of the Belgian wave"}},
+    {"date": "1993-09-10", "cat": "media", "short": {"cs": "Akta X", "en": "X-Files"}, "title": {"cs": "Premiéra seriálu Akta X", "en": "Premiere of The X-Files"}},
+    {"date": "1995-01-01", "cat": "tech", "approx": true, "short": {"cs": "internet", "en": "internet"}, "title": {"cs": "Polovina 90. let: hlášení se začínají podávat přes internet", "en": "Mid-1990s: reports start to be submitted over the internet"}},
+    {"date": "1995-08-28", "cat": "media", "short": {"cs": "„pitva“", "en": "“autopsy”"}, "title": {"cs": "Televize Fox vysílá film o údajné pitvě mimozemšťana", "en": "Fox broadcasts the alleged alien autopsy film"}},
+    {"date": "1996-07-03", "cat": "media", "short": {"cs": "Den nezávislosti", "en": "Indep. Day"}, "title": {"cs": "Premiéra filmu Den nezávislosti", "en": "Premiere of Independence Day"}},
+    {"date": "1997-03-13", "cat": "event", "short": {"cs": "Phoenix", "en": "Phoenix"}, "title": {"cs": "Světla nad Phoenixem", "en": "Phoenix Lights"}},
+    {"date": "2017-12-16", "cat": "media", "short": {"cs": "NYT", "en": "NYT"}, "title": {"cs": "Článek New York Times o programu AATIP a videích námořnictva", "en": "New York Times article on the AATIP programme and the Navy videos"}},
+    {"date": "2019-05-24", "cat": "tech", "short": {"cs": "Starlink", "en": "Starlink"}, "title": {"cs": "První start šedesáti družic Starlink", "en": "First launch of sixty Starlink satellites"}},
+    {"date": "2020-04-27", "cat": "official", "short": {"cs": "videa", "en": "videos"}, "title": {"cs": "Pentagon oficiálně zveřejňuje tři videa námořnictva", "en": "The Pentagon officially releases three Navy videos"}},
+    {"date": "2021-06-25", "cat": "official", "short": {"cs": "zpráva ODNI", "en": "ODNI report"}, "title": {"cs": "Předběžná zpráva ODNI o UAP pro Kongres", "en": "ODNI preliminary assessment on UAP for Congress"}},
+    {"date": "2022-05-17", "cat": "official", "short": {"cs": "slyšení", "en": "hearing"}, "title": {"cs": "První veřejné slyšení Kongresu o UAP po více než 50 letech", "en": "First public congressional hearing on UAP in more than 50 years"}},
+    {"date": "2023-02-04", "cat": "event", "short": {"cs": "balón", "en": "balloon"}, "title": {"cs": "Sestřelení čínského balónu, v dalších dnech další sestřelené objekty", "en": "Chinese balloon shot down, further objects shot down in the following days"}},
+    {"date": "2023-07-26", "cat": "official", "short": {"cs": "Grusch", "en": "Grusch"}, "title": {"cs": "Slyšení ve Sněmovně reprezentantů (David Grusch)", "en": "House of Representatives hearing (David Grusch)"}},
+    {"date": "2024-11-13", "cat": "official", "short": {"cs": "slyšení II", "en": "hearing II"}, "title": {"cs": "Další slyšení Kongresu o UAP; v listopadu a prosinci vlna hlášení dronů v New Jersey", "en": "Another congressional hearing on UAP; New Jersey drone reports wave in November and December"}}
+  ]
+}
