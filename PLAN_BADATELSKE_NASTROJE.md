@@ -20,6 +20,17 @@ Podklad: dokument „Návrh na rozšíření badatelských nástrojů UAP mapy�
 - Krok 2.4: místo atlasu jasu oblohy (Falchi 2016, licence jen pro nekomerční užití) jsou použita družicová data nočního svícení Li a kol. (CC BY 4.0, rok 2013).
 - Navíc: oprava zeměpisné délky bez znaménka u 3 300 záznamů z USA a Kanady, posunutých sloupců u Austrálie a Kanady a kódu NI (Severní Irsko).
 
+**Fáze 3 je hotová** (19. 12. 2026). Proti plánu se změnilo:
+
+- Krok 3.1: vzdálenost se neměří bod od bodu v prohlížeči. Skript předem spočítá pásma (do 25, 50, 100 a 200 km) v mřížce 5' a k nim podíl obyvatel každé buňky. Hlášení i obyvatelé se tak řadí do pásem stejně. Profil má dva sloupce: srovnání uvnitř státu a uvnitř čtverců 5°.
+- Krok 3.2: jaderné elektrárny jsou z WRI (stav kolem roku 2020), zbraňová a zkušební zařízení jsou vlastní seznam 42 míst se souřadnicemi z Wikipedie. Jsou to body, ne polygony.
+- Krok 3.3: jen velká letiště (1 169). Se středními by v USA žilo 72 % lidí do 25 km a pásma by nic nerozlišila. Přibližovací sektory podle os drah nejsou zavedené.
+- Krok 3.4: vojenské prostory jen pro USA (US Census TIGER/Line 2024, volné dílo, areály od 1 km²). OSM se nepoužilo, takže odpadá licence ODbL.
+- Krok 3.5: zlomy GEM mají licenci CC BY-SA 4.0. `data/layers/faults.json` je odvozená databáze pod stejnou licencí.
+- Krok 3.6: zemětřesení nepoužívají test z vrstvy Kp. Počítají se hlášení po dnech kolem otřesu (30 dnů před až 30 dnů po) a dny kolem otřesu se srovnávají se vzdálenějšími dny na témže místě. Práh je 4,5 pro Severní Ameriku a 6,0 pro zbytek světa.
+
+Soubory fáze 3: `layers_update.py` (ruční spuštění po `population_update.py`), `data/layers/*.json`, `quake_update.py`, `data/quakes.json`, `.github/workflows/aktualizace_zemetreseni.yml` (měsíčně).
+
 Soubory fáze 2: `population_update.py`, `data/population.json`, `data/light.json`. Skript se spouští ručně, vyžaduje `numpy`, `inflate64` a `pillow`.
 
 Nové soubory fází 0 a 1: `research_core.js`, `research_tools.js`, `research_worker.js`, `launch_update.py`, `data/launches.json`, `data/culture_events.json`, `tests/research_core.test.mjs`, `.github/workflows/aktualizace_startu.yml`.

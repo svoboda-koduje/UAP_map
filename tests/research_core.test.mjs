@@ -242,6 +242,8 @@ const HOUR = 3600000;
     // noční svícení: délkové kódování a třída v místě (zkušební mřížka 10°: 36 sloupců, řádky 3 až 5)
     const run = RC.rleDecode(Uint8Array.from([4, 65, 255, 69, 0, 128]), 78);
     ok(run.slice(0, 5).join('') === '00000' && run[5] === 1 && run[6] === 1 && run[7] === 3 && run[76] === 3 && run[77] === 2, 'RLE: krátké i dlouhé běhy');
+    const run3 = RC.rleDecode(Uint8Array.from([(4 << 5) | 2, (1 << 5) | 31, 39, 0, 5 << 5]), 44, 3);
+    ok(run3[0] === 4 && run3[2] === 4 && run3[3] === 1 && run3[42] === 1 && run3[43] === 5, 'RLE: tříbitové třídy (pásma vzdálenosti)');
     const lightCells = new Uint8Array(36 * 3); lightCells[36 + 18] = 3; lightCells[36 + 19] = 1;      // řádek 4 (50°-40° s. š.), 0°-20° v. d.
     const rleBytes = []; for (const v of lightCells) rleBytes.push(v << 6);
     const u8 = arr => Buffer.from(Uint8Array.from(arr)).toString('base64');
@@ -252,6 +254,10 @@ const HOUR = 3600000;
     ok(RC.lightClass(Lg, 85, 5) === 0 && RC.lightClass(Lg, NaN, 5) === -1, 'svícení: mimo rastr tma, neplatné souřadnice -1');
     near(Lg.shares[3][0], 0.8, 1e-6, 'svícení: podíl obyvatel ve třídě 3'); near(Lg.shares[0][0], 0.2, 1e-6, 'svícení: zbytek připadá na tmu');
     ok(Lg.shares[0][1] === 0 && Lg.shares[0][5] === 1, 'svícení: součet podílů je 1');
+    const bandLayer = RC.decodeLight({ id: 'x', bands: [25, 50, 100, 200], scope: 'us', clsBits: 3, nx: 36, row0: 3, rows: 3, res: 10, cells: 10, rle: u8([(2 << 5) | 31, 107, 0]),
+        shares: [u8(stored.map(() => 51)), u8(stored.map(() => 51)), u8(stored.map(() => 51)), u8(stored.map(() => 51))], features: { type: 'points', items: [[45, 5, 'A']] } }, P);
+    ok(bandLayer.shares.length === 5 && RC.lightClass(bandLayer, 45, 5) === 2 && bandLayer.scope === 'us' && bandLayer.features.items.length === 1, 'vrstva pásem: pět tříd, oblast a objekty');
+    near(bandLayer.shares[0][0], 0.2, 1e-6, 'vrstva pásem: zbytek za posledním pásmem');
     ok(!RC.decodeLight({ nx: 36, row0: 3, rows: 3, res: 10, cells: 9, rle: u8(rleBytes), shares: [u8([0]), u8([0]), u8([0])] }, P).aligned, 'svícení: jiný počet buněk se pozná');
 
     // bod v polygonu: čtverec 0..20 × 40..50 s dírou 5..10 × 42..48
@@ -268,6 +274,41 @@ const HOUR = 3600000;
     const fr = RC.cellFractions(P, idx, 10);
     near(fr[0], 1 - 0.3, 0.02, 'díl buňky v polygonu: čtverec s dírou'); near(fr[1], 1, 1e-9, 'díl buňky: celá uvnitř');
     near(fr[6], 0.5, 0.02, 'díl buňky: polovina'); ok(fr[3] === 0, 'díl buňky: mimo');
+}
+
+// --- zemětřesení ---
+{
+    const b64 = arr => Buffer.from(Uint8Array.from(arr)).toString('base64');
+    const w16 = arr => b64(arr.flatMap(v => [v & 255, (v >> 8) & 255]));
+    // den 0 = 1. 1. 1960; otřesy: A (10; 10) M6 den 1000, dotřes (10,2; 10,1) M5 den 1005, B (50; -120) M5 den 2000,
+    // C (10; 10) M5,5 den 1100 (daleko v čase, zůstane), D (-20; 179,9) M7 den 3000
+    const Q = RC.decodeQuakes({ day0: '1960-01-01', n: 5, day: w16([1000, 1005, 1100, 2000, 3000]), lat: w16([1000, 1020, 1000, 5000, -2000]),
+        lon: w16([1000, 1010, 1000, -12000, 17990]), mag: b64([60, 50, 55, 50, 70]), source: 'test' });
+    const d0 = RC.dayIndex(1960, 1, 1);
+    ok(Q.n === 5 && Q.day[0] === d0 + 1000 && Q.lon[3] === -120 && Q.lat[4] === -20 && Math.abs(Q.mag[2] - 5.5) < 1e-6, 'zemětřesení: dekódování');
+    const sel = RC.selectQuakes(Q, { minMag: 5 });
+    ok(Array.from(sel).join() === '0,2,3,4', 'zemětřesení: dotřes se vynechá, vzdálený v čase zůstane');
+    ok(Array.from(RC.selectQuakes(Q, { minMag: 5.8 })).join() === '0,4' && RC.selectQuakes(Q, { minMag: 5, dcKm: 0 }).length === 5, 'zemětřesení: práh magnituda a vypnuté třídění');
+    ok(Array.from(RC.selectQuakes(Q, { minMag: 5, minDay: d0 + 1050, maxDay: d0 + 2500 })).join() === '2,3', 'zemětřesení: omezení období nemění výběr hlavních otřesů');
+    // hlášení: u A v den otřesu 3×, den po něm 1×, 10 dní před 2×, 20 dní po 1×; jedno 300 km daleko; jedno přes datovou hranici u D
+    const rLat = [10.1, 10.1, 10.1, 10.1, 10.1, 10.1, 10.1, 12.7, -20, NaN], rLon = [10, 10, 10, 10, 10, 10, 10, 10, -179.9, 0];
+    const rDay = [1000, 1000, 1000, 1001, 990, 990, 1020, 1000, 3002, 1000].map(x => d0 + x);
+    const B = RC.bucketPoints(rLat, rLon, rDay);
+    let seen = 0; RC.forNear(B, 10, 10, 50, d0 + 1000, d0 + 1001, () => { seen++; });
+    ok(seen === 4, 'okruh a rozmezí dnů: čtyři hlášení');
+    const E = RC.epochCounts(Q, RC.selectQuakes(Q, { minMag: 5.8 }), B, 100, 30);
+    const prof = RC.epochProfile(E);
+    ok(E.n === 2 && prof[30] === 3 && prof[31] === 1 && prof[20] === 2 && prof[50] === 1 && prof[32] === 1, 'profil kolem otřesu: počty po dnech, i přes datovou hranici');
+    const S = RC.epochSummary(E, 0, 0, 8, { nBoot: 200 });
+    ok(S.inWin === 3 && S.inBase === 3 && S.nBaseDays === 46 && S.nActive === 1, 'souhrn okna: počty a srovnávací dny');
+    near(S.ratio, 46, 1e-9, 'souhrn okna: poměr denních průměrů'); near(S.expected, 3 / 46, 1e-9, 'souhrn okna: očekávaný počet');
+    ok(S.lo <= S.hi && S.hi >= 46 - 1e-9, 'souhrn okna: interval z náhodných výběrů otřesů');
+    ok(isNaN(RC.epochSummary(RC.epochCounts(Q, Int32Array.from([3]), B, 100, 30), 0, 3, 8).ratio), 'souhrn okna: bez hlášení není poměr');
+    const QB = RC.bucketPoints(Array.from(sel, i => Q.lat[i]), Array.from(sel, i => Q.lon[i]), Array.from(sel, i => Q.day[i]));
+    const hit = RC.quakeNear(QB, d0 + 1002, 10.1, 10, 100, 3, 0);
+    ok(hit && hit.index === 0 && hit.lag === 2 && hit.km > 10 && hit.km < 12, 'nejbližší otřes: dva dny po otřesu');
+    ok(RC.quakeNear(QB, d0 + 998, 10.1, 10, 100, 3, 0) === null && RC.quakeNear(QB, d0 + 998, 10.1, 10, 100, 0, 3).lag === -2, 'nejbližší otřes: před otřesem jen s oknem dopředu');
+    ok(RC.quakeNear(QB, d0 + 1002, 12.7, 10, 100, 3, 3) === null, 'nejbližší otřes: mimo okruh');
 }
 
 console.log(passed + ' testů prošlo, ' + failed + ' selhalo');

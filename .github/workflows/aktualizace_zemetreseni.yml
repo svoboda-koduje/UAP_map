@@ -1,0 +1,44 @@
+name: Automatická aktualizace seznamu zemětřesení (USGS)
+
+on:
+  schedule:
+    # Každý měsíc 3. dne v 06:40 UTC
+    - cron: '40 6 3 * *'
+  workflow_dispatch:
+    # Ruční spuštění tlačítkem "Run workflow" na GitHubu
+  push:
+    # Spustí se i samo, jakmile se změní skript nebo tento soubor
+    branches: [main]
+    paths:
+      - 'quake_update.py'
+      - '.github/workflows/aktualizace_zemetreseni.yml'
+
+# Nikdy nepouštět dvě aktualizace zároveň
+concurrency:
+  group: aktualizace-zemetreseni
+  cancel-in-progress: false
+
+jobs:
+  update-quakes:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Stáhnutí repozitáře
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Příprava prostředí Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Stažení katalogu USGS a vytvoření data/quakes.json
+        run: python quake_update.py
+
+      - name: Uložení data/quakes.json do repozitáře
+        uses: stefanzweifel/git-auto-commit-action@b863ae1933cb653a53c021fe36dbb774e1fb9403 # v5.2.0
+        with:
+          commit_message: "Automatická aktualizace seznamu zemětřesení (USGS)"
+          file_pattern: "data/quakes.json"

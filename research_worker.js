@@ -8,7 +8,7 @@
  *   "pip" = které body leží v polygonech (viz pointsInIndex).
  * Číslo verze v adrese držet stejné jako u research_core.js v index.html.
  * ========================================================================== */
-importScripts('research_core.js?v=2');
+importScripts('research_core.js?v=3');
 
 self.onmessage = function (e) {
     const msg = e.data || {};

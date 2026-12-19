@@ -8,20 +8,24 @@
  *   - značky kulturních a mediálních událostí v grafech,
  *   - obyvatelstvo: mřížka hlášení na 100 000 obyvatel, žebříček států,
  *     srovnání podílu hlášení v pohoří s podílem obyvatel,
- *   - noční svícení v místě pozorování (filtr a srovnání s obyvatelstvem).
+ *   - noční svícení v místě pozorování (filtr a srovnání s obyvatelstvem),
+ *   - vzdálenostní profily: hlášení podle vzdálenosti od letišť, jaderných zařízení,
+ *     vojenských prostorů a zlomů proti obyvatelstvu,
+ *   - zemětřesení: počet hlášení po dnech kolem otřesu v okruhu.
  *
  * Výpočty jsou v research_core.js (window.RC), těžký výpočet polohy Slunce
  * běží ve Web Workeru (research_worker.js). Na mapu se modul napojuje přes
  * registr vrstev window.UAPLayers (viz index.html).
  * Data: data/launches.json (launch_update.py), data/culture_events.json,
- *       data/population.json a data/light.json (population_update.py).
+ *       data/population.json a data/light.json (population_update.py),
+ *       data/layers/*.json (layers_update.py), data/quakes.json (quake_update.py).
  * ========================================================================== */
 (function (root) {
     'use strict';
     const RC = root.RC;
     if (!RC) { console.warn('Badatelské nástroje: chybí research_core.js'); return; }
 
-    const VERSION = '2';
+    const VERSION = '3';
     const COLORS = ['#257de0', '#f47230', '#00b894'];   // tři kategorické barvy (ověřené i pro barvoslepost)
     const NEUTRAL = '#9aa0a6';
     const TOP_SOURCES = 12;
@@ -139,6 +143,48 @@
             lightCaveat: '<strong>Omezení:</strong> družice měří světlo vyzařované vzhůru, ne jas oblohy, a mapa z roku 2013 se používá pro všechny roky. Starší hlášení se tak hodnotí podle pozdějšího osvětlení. Poloha hlášení je většinou střed obce, kde je světla nejvíc, což posouvá hlášení do jasnějších tříd. Atlas jasu noční oblohy (Falchi a kol. 2016) by byl přesnější, ale je dostupný jen pro nekomerční užití.',
             lightMethod: '<strong>Metoda:</strong> úroveň je průměrná hodnota DN v buňce o straně asi 9 km (tma pod 8, slabé 8 až 30, střední 30 až 55, silné od 55; stupnice 0 až 63). Podíl obyvatel v jednotlivých úrovních vychází z populační mřížky pro rok 2017. Nejistota poměru: 1000× náhodný výběr buněk mřížky 0,5° s vracením.',
             srcLight: 'Noční svícení: Li, Zhou, Zhao, Zhao, Harmonization of DMSP and VIIRS nighttime light data (<a href="https://doi.org/10.6084/m9.figshare.9828827" target="_blank" rel="noopener">doi:10.6084/m9.figshare.9828827</a>), licence CC BY 4.0.',
+            // --- vzdálenostní profily ---
+            rtSecNear: 'Vzdálenost od objektů',
+            nearLayerLabel: 'Vrstva:', nearShow: 'Zobrazit objekty vrstvy na mapě', nearFilterLabel: 'Zobrazit jen pozorování ve vzdálenosti:', nearRun: 'Vzdálenostní profil vrstvy',
+            nearName_airports: 'Velká letiště', nearName_nuclear: 'Jaderná zařízení', nearName_military: 'Vojenské prostory (jen USA)', nearName_faults: 'Aktivní tektonické zlomy',
+            nearNames: { airports: 'Velká letiště', nuclear: 'Jaderná zařízení', military: 'Vojenské prostory USA', faults: 'Aktivní tektonické zlomy' },
+            nearBand_1: 'Do 25 km', nearBand_2: '25 až 50 km', nearBand_3: '50 až 100 km', nearBand_4: '100 až 200 km', nearBand_0: 'Dál než 200 km',
+            nearBands: ['dál než 200 km', 'do 25 km', '25–50 km', '50–100 km', '100–200 km'],
+            rtStatusNear: 'Načítám vrstvu…',
+            nearTitle: 'Vzdálenostní profil',
+            nearIntro: 'Nástroj rozdělí hlášení podle vzdálenosti od nejbližšího objektu vrstvy a porovná je s tím, kolik lidí v každém pásmu žije. Počítá se z aktuálního výběru a uvnitř každého státu zvlášť.',
+            nearUsOnly: 'Tato vrstva pokrývá jen USA, proto se počítají jen hlášení z USA.',
+            nearCardObjects: 'objektů ve vrstvě', nearHChart: 'Podíl hlášení a podíl obyvatel podle vzdálenosti', nearThBand: 'Vzdálenost od nejbližšího objektu', nearThLocal: function (d) { return 'Poměr proti okolí ' + d + '°'; },
+            nearMethodLocal: function (d) { return 'Sloupec „proti okolí“ srovnává jen uvnitř čtverců ' + d + '° × ' + d + '° (asi ' + (d * 111) + ' km). Tím odstraní rozdíly mezi regiony, například mezi západem a východem USA.'; },
+            nearCaveat: '<strong>Omezení:</strong> poloha hlášení je většinou střed obce a pásma se určují v mřížce o kroku asi 9 km, takže hranice pásem platí s přesností na několik kilometrů. Vrstva ukazuje jeden stav, ne dobu každého hlášení. Blízkost sama nic nedokazuje.',
+            nearNote_airports: 'U letišť je na obloze víc letadel a v okolí víc lidí, kteří se dívají nahoru.',
+            nearNote_nuclear: 'Elektrárny jsou ty, které byly v provozu kolem roku 2020. Zbraňová a zkušební zařízení jsou výběr 42 známých míst, ne úplný seznam.',
+            nearNote_military: 'Zahrnuty jsou areály od 1 km². U základen je víc vojenského leteckého provozu.',
+            nearNote_faults: 'V USA leží většina známých aktivních zlomů na západě, kde je hlášení na obyvatele víc i z jiných důvodů.',
+            nearMethod: '<strong>Metoda:</strong> hlášení i obyvatelé se do pásem řadí stejně, podle středu buňky o straně asi 9 km. Očekávaný podíl je podíl obyvatel státu, kteří v pásmu žijí, v roce každého hlášení. Nejistota poměru: 1000× náhodný výběr buněk mřížky 0,5° s vracením.',
+            nearSrc_airports: 'Letiště: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a>, velká letiště (volné dílo).',
+            nearSrc_nuclear: 'Jaderné elektrárny: <a href="https://github.com/wri/global-power-plant-database" target="_blank" rel="noopener">WRI Global Power Plant Database</a> (CC BY 4.0). Ostatní zařízení: vlastní seznam, souřadnice z Wikipedie.',
+            nearSrc_military: 'Vojenské prostory: US Census Bureau, TIGER/Line 2024 (volné dílo).',
+            nearSrc_faults: 'Zlomy: <a href="https://github.com/GEMScienceTools/gem-global-active-faults" target="_blank" rel="noopener">GEM Global Active Faults</a> (Styron a Pagani 2020), licence CC BY-SA 4.0.',
+            // --- zemětřesení ---
+            rtSecQuake: 'Zemětřesení',
+            quakeMagLabel: 'Síla zemětřesení:', quakeMag45: 'Magnitudo od 4,5 (jen Severní Amerika)', quakeMag55: 'Magnitudo od 5,5 (jen Severní Amerika)', quakeMag60: 'Magnitudo od 6,0 (celý svět)', quakeMag70: 'Magnitudo od 7,0 (celý svět)',
+            quakeKmLabel: 'Okruh kolem epicentra:', quakeFilterLabel: 'Zobrazit jen pozorování:', quakeFAfter: 'V den zemětřesení nebo do 3 dnů po něm', quakeFBefore: '1 až 3 dny před zemětřesením',
+            quakeRun: 'Hlášení kolem zemětřesení', rtStatusQuakes: 'Načítám zemětřesení…',
+            quakePopup: 'Zemětřesení poblíž',
+            quakePopupText: function (m, km, lag) { return 'magnitudo ' + m + ', ' + km + ' km, ' + (lag === 0 ? 've stejný den' : (lag > 0 ? lag + (lag === 1 ? ' den' : ' dny') + ' před pozorováním' : (-lag) + (lag === -1 ? ' den' : ' dny') + ' po pozorování')); },
+            quakeTitle: 'Hlášení kolem zemětřesení',
+            quakeIntro: function (m, km) { return 'Nástroj vezme zemětřesení o magnitudu aspoň ' + m + ' a pro každé spočítá hlášení do ' + km + ' km od epicentra po dnech, od 30 dnů před otřesem do 30 dnů po něm. Počítá se z aktuálního výběru.'; },
+            quakeBoxOnly: 'Otřesy slabší než 6,0 jsou v datech jen pro Severní Ameriku.',
+            quakeFilterOn: 'Filtr podle zemětřesení je zapnutý, takže výsledek je jím zkreslený. Pro čistý výsledek ho vypněte.',
+            quakeCardN: 'hlavních otřesů', quakeCardAny: 'otřesů s hlášením v okruhu', quakeCardReports: 'hlášení v okruhu a 61 dnech',
+            quakeHChart: 'Počet hlášení podle dne vůči zemětřesení', quakeXAxis: 'Dny od zemětřesení (0 = den otřesu)', quakeYAxis: 'Počet hlášení',
+            quakeGroups: ['3 dny před otřesem až 3 dny po něm', 'Srovnávací dny', 'Nezapočítané dny'],
+            quakeWindows: ['1 až 3 dny před otřesem', 'Den otřesu', '1 až 3 dny po otřesu'],
+            quakeThWin: 'Období', quakeThObs: 'Hlášení', quakeThExp: 'Očekáváno', quakeThVerdict: 'Proti srovnávacím dnům',
+            quakeCaveat: '<strong>Omezení:</strong> datum hlášení je v místním čase a datum otřesu ve světovém čase, takže se mohou lišit o jeden den. Po silném otřesu lidé víc sledují okolí a hlásí i běžné jevy, proto vyšší počet po otřesu ještě neznamená souvislost s jevem samotným. Několik hromadných pozorování z jedné noci dokáže výsledek vychýlit, proto je interval široký.',
+            quakeMethod: function (b, l) { return '<strong>Metoda:</strong> průměrný denní počet hlášení v období se dělí průměrem ze srovnávacích dnů, které jsou od otřesu ' + b + ' až ' + l + ' dnů na obě strany. Srovnává se na stejném místě a ve stejných týdnech, takže růst počtu hlášení v čase ani hustota osídlení výsledek neovlivní. Dotřesy a předtřesy se vynechávají: zůstane jen nejsilnější otřes v okruhu 100 km a 30 dnů. Nejistota: 1000× náhodný výběr otřesů s vracením.'; },
+            srcQuake: function (d) { return 'Zemětřesení: <a href="https://earthquake.usgs.gov/earthquakes/search/" target="_blank" rel="noopener">katalog USGS (ComCat)</a>, volné dílo, od roku 1960. Stav k ' + d + '.'; },
             srcLaunch: 'Starty raket: GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>), licence CC BY 4.0.'
         },
         en: {
@@ -247,6 +293,48 @@
             lightCaveat: '<strong>Limitations:</strong> the satellite measures light emitted upwards, not sky brightness, and the 2013 map is used for all years. Older reports are therefore judged by later lighting. A report is usually located at the centre of a town, where lighting is strongest, which shifts reports towards brighter classes. The atlas of night-sky brightness (Falchi et al. 2016) would be more accurate, but it is available for non-commercial use only.',
             lightMethod: '<strong>Method:</strong> the level is the mean DN value in a cell about 9 km across (dark below 8, weak 8 to 30, medium 30 to 55, strong from 55; scale 0 to 63). The share of inhabitants at each level comes from the population grid for 2017. Uncertainty of the ratio: 0.5° grid cells are resampled with replacement 1000 times.',
             srcLight: 'Night lights: Li, Zhou, Zhao, Zhao, Harmonization of DMSP and VIIRS nighttime light data (<a href="https://doi.org/10.6084/m9.figshare.9828827" target="_blank" rel="noopener">doi:10.6084/m9.figshare.9828827</a>), CC BY 4.0 licence.',
+            // --- distance profiles ---
+            rtSecNear: 'Distance from objects',
+            nearLayerLabel: 'Layer:', nearShow: 'Show the layer objects on the map', nearFilterLabel: 'Show only sightings at a distance of:', nearRun: 'Distance profile of the layer',
+            nearName_airports: 'Large airports', nearName_nuclear: 'Nuclear facilities', nearName_military: 'Military areas (USA only)', nearName_faults: 'Active tectonic faults',
+            nearNames: { airports: 'Large airports', nuclear: 'Nuclear facilities', military: 'US military areas', faults: 'Active tectonic faults' },
+            nearBand_1: 'Up to 25 km', nearBand_2: '25 to 50 km', nearBand_3: '50 to 100 km', nearBand_4: '100 to 200 km', nearBand_0: 'More than 200 km',
+            nearBands: ['more than 200 km', 'up to 25 km', '25–50 km', '50–100 km', '100–200 km'],
+            rtStatusNear: 'Loading the layer…',
+            nearTitle: 'Distance profile',
+            nearIntro: 'This tool splits reports by distance from the nearest object of the layer and compares them with how many people live in each band. It uses the current selection and works within each country separately.',
+            nearUsOnly: 'This layer covers the USA only, so only US reports are counted.',
+            nearCardObjects: 'objects in the layer', nearHChart: 'Share of reports and share of inhabitants by distance', nearThBand: 'Distance from the nearest object', nearThLocal: function (d) { return 'Ratio within ' + d + '° surroundings'; },
+            nearMethodLocal: function (d) { return 'The "surroundings" column compares only within squares of ' + d + '° × ' + d + '° (about ' + (d * 111) + ' km). This removes differences between regions, for example between the west and east of the USA.'; },
+            nearCaveat: '<strong>Limitations:</strong> a report is usually located at the centre of a town and the bands are set on a grid with a step of about 9 km, so band limits are accurate to a few kilometres. The layer shows one state, not the time of each report. Proximity proves nothing by itself.',
+            nearNote_airports: 'Near airports there are more aircraft in the sky and more people looking up.',
+            nearNote_nuclear: 'Power plants are those operating around 2020. Weapons and test facilities are a selection of 42 well-known sites, not a complete list.',
+            nearNote_military: 'Areas of 1 km² and larger are included. There is more military air traffic near bases.',
+            nearNote_faults: 'In the USA most known active faults lie in the west, where reports per inhabitant are higher for other reasons too.',
+            nearMethod: '<strong>Method:</strong> reports and inhabitants are assigned to bands the same way, by the centre of a cell about 9 km across. The expected share is the share of the country\'s inhabitants living in the band in the year of each report. Uncertainty of the ratio: 0.5° grid cells are resampled with replacement 1000 times.',
+            nearSrc_airports: 'Airports: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a>, large airports (public domain).',
+            nearSrc_nuclear: 'Nuclear power plants: <a href="https://github.com/wri/global-power-plant-database" target="_blank" rel="noopener">WRI Global Power Plant Database</a> (CC BY 4.0). Other facilities: own list, coordinates from Wikipedia.',
+            nearSrc_military: 'Military areas: US Census Bureau, TIGER/Line 2024 (public domain).',
+            nearSrc_faults: 'Faults: <a href="https://github.com/GEMScienceTools/gem-global-active-faults" target="_blank" rel="noopener">GEM Global Active Faults</a> (Styron and Pagani 2020), CC BY-SA 4.0 licence.',
+            // --- earthquakes ---
+            rtSecQuake: 'Earthquakes',
+            quakeMagLabel: 'Earthquake strength:', quakeMag45: 'Magnitude 4.5 and above (North America only)', quakeMag55: 'Magnitude 5.5 and above (North America only)', quakeMag60: 'Magnitude 6.0 and above (worldwide)', quakeMag70: 'Magnitude 7.0 and above (worldwide)',
+            quakeKmLabel: 'Radius around the epicentre:', quakeFilterLabel: 'Show only sightings:', quakeFAfter: 'On the day of an earthquake or up to 3 days after it', quakeFBefore: '1 to 3 days before an earthquake',
+            quakeRun: 'Reports around earthquakes', rtStatusQuakes: 'Loading earthquakes…',
+            quakePopup: 'Earthquake nearby',
+            quakePopupText: function (m, km, lag) { return 'magnitude ' + m + ', ' + km + ' km, ' + (lag === 0 ? 'on the same day' : (lag > 0 ? lag + (lag === 1 ? ' day' : ' days') + ' before the sighting' : (-lag) + (lag === -1 ? ' day' : ' days') + ' after the sighting')); },
+            quakeTitle: 'Reports around earthquakes',
+            quakeIntro: function (m, km) { return 'This tool takes earthquakes of magnitude ' + m + ' or more and, for each one, counts reports within ' + km + ' km of the epicentre by day, from 30 days before the quake to 30 days after it. It uses the current selection.'; },
+            quakeBoxOnly: 'Quakes weaker than 6.0 are in the data for North America only.',
+            quakeFilterOn: 'The earthquake filter is on, so the result is biased by it. Turn it off for a clean result.',
+            quakeCardN: 'main shocks', quakeCardAny: 'quakes with a report in the radius', quakeCardReports: 'reports in the radius and 61 days',
+            quakeHChart: 'Number of reports by day relative to the earthquake', quakeXAxis: 'Days from the earthquake (0 = day of the quake)', quakeYAxis: 'Number of reports',
+            quakeGroups: ['3 days before the quake to 3 days after it', 'Comparison days', 'Days not counted'],
+            quakeWindows: ['1 to 3 days before the quake', 'Day of the quake', '1 to 3 days after the quake'],
+            quakeThWin: 'Period', quakeThObs: 'Reports', quakeThExp: 'Expected', quakeThVerdict: 'Against comparison days',
+            quakeCaveat: '<strong>Limitations:</strong> the report date is in local time and the quake date in universal time, so they can differ by one day. After a strong quake people watch their surroundings more and report ordinary things too, so a higher count after a quake does not yet mean a link with the phenomenon itself. A few mass sightings from one night can shift the result, which is why the interval is wide.',
+            quakeMethod: function (b, l) { return '<strong>Method:</strong> the mean daily number of reports in the period is divided by the mean of the comparison days, which are ' + b + ' to ' + l + ' days from the quake on both sides. The comparison is made at the same place and in the same weeks, so neither the growth of reports over time nor population density affects the result. Aftershocks and foreshocks are left out: only the strongest quake within 100 km and 30 days stays. Uncertainty: quakes are resampled with replacement 1000 times.'; },
+            srcQuake: function (d) { return 'Earthquakes: <a href="https://earthquake.usgs.gov/earthquakes/search/" target="_blank" rel="noopener">USGS catalogue (ComCat)</a>, public domain, since 1960. As of ' + d + '.'; },
             srcLaunch: 'Rocket launches: GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>), licence CC BY 4.0.'
         }
     };
@@ -279,7 +367,9 @@
         events: [], tests: 0, lastCsv: null, charts: [],
         pop: null, popBusy: null, gridMode: 'off', gridMinPop: 5000, gridGroup: null, gridRenderer: null, gridStats: null, gridTimer: null,
         mtnReady: false, mtnData: null, mtnBusy: null,
-        light: null, lightBusy: null, lightFilter: 'all'
+        light: null, lightBusy: null, lightFilter: 'all',
+        near: {}, nearBusy: {}, nearId: 'airports', nearFilter: 'all', nearShow: false, nearGroup: null, nearRenderer: null,
+        quakes: null, quakeBusy: null, quakeMag: 4.5, quakeKm: 100, quakeFilter: 'all', quakeSel: null
     };
 
     function data() { return (typeof allData !== 'undefined' && allData && allData.length) ? allData : []; }
@@ -421,7 +511,37 @@
             else if (!(f & 2)) return false;
         }
         if (state.lightFilter !== 'all' && state.light && lightOf(it) !== +state.lightFilter) return false;
+        if (state.nearFilter !== 'all' && state.near[state.nearId] && nearOf(it, state.nearId) !== +state.nearFilter) return false;
+        if (state.quakeFilter !== 'all' && state.quakes && !quakeOf(it)[state.quakeFilter]) return false;
         return true;
+    }
+    // Zemětřesení kolem hlášení podle zvoleného magnituda a okruhu: { after, before } (nejbližší otřes nebo null)
+    function quakeSet() {
+        const sig = state.quakeMag + '|' + state.quakeKm;
+        if (!state.quakeSel || state.quakeSel.sig !== sig) {
+            const Q = state.quakes, sel = RC.selectQuakes(Q, { minMag: state.quakeMag, dcKm: 0 });
+            state.quakeSel = { sig: sig, sel: sel, buckets: RC.bucketPoints(Array.from(sel, function (i) { return Q.lat[i]; }), Array.from(sel, function (i) { return Q.lon[i]; }), Array.from(sel, function (i) { return Q.day[i]; })) };
+        }
+        return state.quakeSel;
+    }
+    function quakeOf(it) {
+        const S = quakeSet();
+        if (it._qs !== S.sig) {
+            const d = dayOf(it);
+            it._qs = S.sig;
+            if (d === null || d < state.quakes.minDay || !(it.lat >= -90 && it.lat <= 90)) it._qm = QUAKE_NONE;
+            else {
+                const a = RC.quakeNear(S.buckets, d, it.lat, it.lon, state.quakeKm, QUAKE_DAYS, 0), b = RC.quakeNear(S.buckets, d + 1, it.lat, it.lon, state.quakeKm, 0, QUAKE_DAYS - 1);
+                it._qm = (a || b) ? { after: a, before: b ? { index: b.index, km: b.km, lag: b.lag - 1 } : null } : QUAKE_NONE;
+            }
+        }
+        return it._qm;
+    }
+    // Pásmo vzdálenosti od nejbližšího objektu vrstvy: 1 = do 25 km … 4 = 100 až 200 km, 0 = dál
+    function nearOf(it, id) {
+        const key = '_nb_' + id;
+        if (it[key] === undefined) it[key] = RC.lightClass(state.near[id], it.lat, it.lon);
+        return it[key];
     }
     function lightOf(it) {
         if (it._lc === undefined) it._lc = RC.lightClass(state.light, it.lat, it.lon);
@@ -476,6 +596,16 @@
             html += '<div class="rt-popup-line"><strong>🌃 ' + esc(t('rtPopLight')) + '</strong> ' + esc(t('rtLightNames')[lightOf(it)]) +
                 ' <span class="rt-popup-ut">(' + esc(t('rtPopLightSrc')(state.light.year)) + ')</span></div>';
         }
+        if (state.quakes) {
+            const qm = quakeOf(it), hit = qm.after || qm.before;
+            if (hit) {
+                const S = quakeSet(), mag = state.quakes.mag[S.sel[hit.index]];
+                html += '<div class="rt-popup-line"><strong>🌐 ' + esc(t('quakePopup')) + ':</strong> ' + esc(t('quakePopupText')(fmt(mag, 1), Math.round(hit.km), hit.lag)) + '</div>';
+            }
+        }
+        if (state.near[state.nearId] && nearOf(it, state.nearId) >= 0) {
+            html += '<div class="rt-popup-line"><strong>📍 ' + esc(t('nearNames')[state.nearId]) + ':</strong> ' + esc(t('nearBands')[nearOf(it, state.nearId)]) + '</div>';
+        }
         return html;
     }
 
@@ -490,6 +620,8 @@
         }
         if (state.flagsReady) { out.starlink_like = (it._lf & 1) ? 1 : 0; out.launch_candidate = (it._lf & 2) ? 1 : 0; }
         if (state.light) out.night_light_class = lightOf(it) >= 0 ? lightOf(it) : '';
+        if (state.quakes) { const qm = quakeOf(it); out.quake_3d_before_report = qm.after ? 1 : 0; out.quake_3d_after_report = qm.before ? 1 : 0; }
+        Object.keys(state.near).forEach(function (id) { const b = nearOf(it, id); out['km_band_' + id] = b < 0 ? '' : NEAR_CSV[b]; });
         return out;
     }
 
@@ -499,8 +631,8 @@
     }
 
     function resetFilter() {
-        state.srcFilter = 'all'; state.explFilter = 'all'; state.sunFilter = 'all'; state.launchFilter = 'all'; state.colorBy = 'none'; state.lightFilter = 'all';
-        [['rt-src', 'all'], ['rt-expl', 'all'], ['rt-sun', 'all'], ['rt-launch', 'all'], ['rt-color', 'none'], ['rt-light', 'all']].forEach(function (p) { const el = $(p[0]); if (el) el.value = p[1]; });
+        state.srcFilter = 'all'; state.explFilter = 'all'; state.sunFilter = 'all'; state.launchFilter = 'all'; state.colorBy = 'none'; state.lightFilter = 'all'; state.nearFilter = 'all'; state.quakeFilter = 'all';
+        [['rt-src', 'all'], ['rt-expl', 'all'], ['rt-sun', 'all'], ['rt-launch', 'all'], ['rt-color', 'none'], ['rt-light', 'all'], ['rt-near-filter', 'all'], ['rt-quake-filter', 'all']].forEach(function (p) { const el = $(p[0]); if (el) el.value = p[1]; });
         updateLegend();
     }
 
@@ -514,6 +646,9 @@
             rows.push(html);
         }
         if (state.gridMode !== 'off' && state.gridStats) rows.push(gridLegendHtml());
+        if (state.nearShow && state.near[state.nearId]) {
+            rows.push('<span class="rt-legend-item"><i style="background:' + NEAR_COLOR + '"></i>' + esc(t('nearNames')[state.nearId]) + ' (' + fmt(state.near[state.nearId].features.items.length, 0) + ')</span>');
+        }
         if (!rows.length) { if (el) el.style.display = 'none'; return; }
         if (!el) { el = document.createElement('div'); el.id = 'rt-legend'; document.body.appendChild(el); }
         el.innerHTML = rows.map(function (r) { return '<div class="rt-legend-row">' + r + '</div>'; }).join('');
@@ -556,6 +691,13 @@
         destroyCharts();
         $('rt-modal-title').textContent = title;
         $('rt-modal-body').innerHTML = bodyHtml;
+        // široké tabulky se na úzké obrazovce posouvají samy, ne s celým oknem
+        Array.prototype.forEach.call($('rt-modal-body').querySelectorAll('table.rt-table'), function (tb) {
+            const wrap = document.createElement('div');
+            wrap.className = 'rt-table-wrap';
+            tb.parentNode.insertBefore(wrap, tb);
+            wrap.appendChild(tb);
+        });
         $('rt-modal-close').textContent = t('rtClose');
         const b = $('rt-modal-csv'); b.textContent = t('rtCsv'); b.style.display = csv ? '' : 'none';
         state.lastCsv = csv || null;
@@ -1167,6 +1309,187 @@
         }).catch(noData).then(function () { busy('rt-light-run', false); });
     }
 
+    // --- vzdálenostní profil: hlášení podle vzdálenosti od objektů vrstvy proti obyvatelstvu ---
+    const NEAR_LAYERS = ['airports', 'nuclear', 'military', 'faults'];
+    const NEAR_ORDER = [1, 2, 3, 4, 0];                                   // pořadí pásem ve výpisu
+    const NEAR_CSV = ['200+', '0-25', '25-50', '50-100', '100-200'];      // podle čísla třídy
+    const NEAR_COLOR = '#8e24aa';                                         // objekty vrstvy na mapě: odlišná od shluků (oranžová, žlutá, zelená) i od mřížky (modrá)
+    const NEAR_TILE = 5;                                                  // "okolí" pro srovnání uvnitř regionu, ve stupních
+
+    function ensureNear(id) {
+        if (state.near[id]) return Promise.resolve(state.near[id]);
+        if (state.nearBusy[id]) return state.nearBusy[id];
+        state.nearBusy[id] = ensurePop().then(function () {
+            setStatus(t('rtStatusNear'));
+            return fetch('data/layers/' + id + '.json', { cache: 'no-cache' });
+        }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(function (json) {
+                const Lg = RC.decodeLight(json, state.pop);
+                if (!Lg.aligned) throw new Error('vrstva ' + id + ' neodpovídá population.json');
+                state.near[id] = Lg; state.nearBusy[id] = null; setStatus(''); return Lg;
+            })
+            .catch(function (err) { state.nearBusy[id] = null; setStatus(t('rtStatusErr'), true); console.warn('Badatelské nástroje: vrstvu se nepodařilo načíst:', err); throw err; });
+        return state.nearBusy[id];
+    }
+
+    // Objekty vybrané vrstvy na mapě
+    function drawNear() {
+        const m = theMap();
+        if (!m) return;
+        if (state.nearGroup) { m.removeLayer(state.nearGroup); state.nearGroup = null; }
+        const Lg = state.near[state.nearId];
+        if (!state.nearShow || !Lg || !Lg.features) { updateLegend(); return; }
+        if (!state.nearRenderer) {
+            m.createPane('rtNearPane'); m.getPane('rtNearPane').style.zIndex = 460;
+            state.nearRenderer = L.canvas({ pane: 'rtNearPane', padding: 0.2 });
+        }
+        const group = L.layerGroup(), lines = Lg.features.type === 'lines';
+        Lg.features.items.forEach(function (f) {
+            if (lines) {
+                group.addLayer(L.polyline(f, { renderer: state.nearRenderer, pane: 'rtNearPane', color: NEAR_COLOR, weight: 1.8, opacity: 0.9, interactive: false }));
+            } else {
+                const mk = L.circleMarker([f[0], f[1]], { renderer: state.nearRenderer, pane: 'rtNearPane', radius: 6, color: '#ffffff', weight: 2, fillColor: NEAR_COLOR, fillOpacity: 1, bubblingMouseEvents: false });
+                mk.bindTooltip(String(f[2]) + (typeof f[3] === 'number' ? ' (' + fmt(f[3], 0) + ' km²)' : (f[3] && f[3].length > 1 ? ' (' + f[3] + ')' : '')));
+                group.addLayer(mk);
+            }
+        });
+        state.nearGroup = group.addTo(m);
+        updateLegend();
+    }
+
+    function runNear() {
+        const id = state.nearId;
+        busy('rt-near-run', true);
+        return ensureNear(id).then(function () {
+            const P = state.pop, Lg = state.near[id], items = currentItems();
+            if (!items.length) throw new Error('nodata');
+            const usOnly = Lg.scope === 'us';
+            const cells = [], years = [], band = [];
+            let outside = 0;
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i], c = cellIdxOf(it), b = nearOf(it, id);
+                if (c < 0 || b < 0 || !(it.year > 0)) { outside++; continue; }
+                if (usOnly && P.isoCodes[P.iso[c]] !== 'us') continue;
+                cells.push(c); years.push(it.year); band.push(b);
+            }
+            if (!cells.length) throw new Error('nodata');
+            const cellArr = Int32Array.from(cells);
+            const run = function (k, tile) {
+                return RC.spatialCompare(P, Lg.shares[k], cellArr, years, { tile: tile, inside: Uint8Array.from(band, function (b) { return b === k ? 1 : 0; }) });
+            };
+            const names = t('nearBands'), rows = NEAR_ORDER.map(function (k) { return { k: k, name: names[k], a: run(k, 0), u: run(k, NEAR_TILE) }; });
+            const ratioCell = function (r) { return r && r.expected > 0 ? fmt(r.ratio, 2) + '× <small>(' + fmt(r.lo, 2) + '–' + fmt(r.hi, 2) + ')</small>' : '–'; };
+            const word = function (r) { const v = RC.spatialVerdict(r); return t(v === 'more' ? 'lvMore' : (v === 'less' ? 'lvLess' : (v === 'none' ? 'lvNone' : 'lvWeak'))); };
+
+            let html = '<p class="rt-note">' + t('nearIntro') + (usOnly ? ' ' + t('nearUsOnly') : '') + '</p><div class="rt-cards">' + card(fmt(cells.length, 0), t('mtnN')) +
+                card(fmt(Lg.features.items.length, 0), t('nearCardObjects')) + '</div>' +
+                '<h4>' + esc(t('nearHChart')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-near"></canvas></div>' +
+                '<table class="rt-table rt-table-first"><tr><th>' + esc(t('nearThBand')) + '</th><th>' + esc(t('lightThObs')) + '</th><th>' + esc(t('lightThExp')) + '</th><th>' +
+                esc(t('mtnThRatio')) + '</th><th>' + esc(t('lightThVerdict')) + '</th><th>' + esc(t('nearThLocal')(NEAR_TILE)) + '</th></tr>';
+            rows.forEach(function (r) {
+                html += '<tr><td>' + esc(r.name) + '</td><td>' + fmt(100 * r.a.obsShare, 1) + ' %</td><td>' + fmt(100 * r.a.expShare, 1) + ' %</td><td>' + ratioCell(r.a) +
+                    '</td><td>' + esc(word(r.a)) + '</td><td>' + ratioCell(r.u) + '</td></tr>';
+            });
+            html += '</table><p class="rt-note">' + countTestNote(rows.length) + '</p>' +
+                '<div class="rt-method"><p>' + t('nearCaveat') + ' ' + t('nearNote_' + id) + '</p><p>' + t('nearMethod') + ' ' + t('nearMethodLocal')(NEAR_TILE) + '</p><p>' + t('nearSrc_' + id) + ' ' + t('srcPop') + '</p></div>';
+
+            const csv = ['layer;distance_band_km;reports_share;population_share;ratio;ci95_low;ci95_high;ratio_within_region;region_ci95_low;region_ci95_high'];
+            rows.forEach(function (r) {
+                csv.push([id, NEAR_CSV[r.k], r.a.obsShare.toFixed(5), r.a.expShare.toFixed(5), r.a.ratio.toFixed(4), r.a.lo.toFixed(4), r.a.hi.toFixed(4)]
+                    .concat([r.u.ratio.toFixed(4), r.u.lo.toFixed(4), r.u.hi.toFixed(4)]).join(';'));
+            });
+            openModal(t('nearTitle') + ': ' + t('nearNames')[id], html, { name: 'uap_distance_' + id + '_' + cells.length + '.csv', lines: csv });
+            state.charts.push(new Chart($('rt-chart-near').getContext('2d'), {
+                type: 'bar',
+                data: { labels: rows.map(function (r) { return r.name; }), datasets: [
+                    { label: t('lightThObs'), data: rows.map(function (r) { return +(100 * r.a.obsShare).toFixed(2); }), backgroundColor: COLORS[0], borderRadius: 4, maxBarThickness: 46 },
+                    { label: t('lightThExp'), data: rows.map(function (r) { return +(100 * r.a.expShare).toFixed(2); }), backgroundColor: NEUTRAL, borderRadius: 4, maxBarThickness: 46 }] },
+                options: barOptions(t('nearThBand'), '%', true)
+            }));
+        }).catch(noData).then(function () { busy('rt-near-run', false); });
+    }
+
+    // --- zemětřesení: hlášení po dnech kolem otřesu ---
+    const QUAKE_DAYS = 3;                       // okno filtru a popisku: den otřesu a 3 dny po něm, resp. 3 dny před ním
+    const QUAKE_LAG = 30, QUAKE_BASE = 8;       // profil -30 až +30 dnů; srovnávací dny jsou aspoň 8 dnů od otřesu
+    const QUAKE_NONE = { after: null, before: null };
+    const QUAKE_WINDOWS = [[-3, -1], [0, 0], [1, 3]];
+
+    function ensureQuakes() {
+        if (state.quakes) return Promise.resolve(state.quakes);
+        if (state.quakeBusy) return state.quakeBusy;
+        setStatus(t('rtStatusQuakes'));
+        state.quakeBusy = fetch('data/quakes.json', { cache: 'no-cache' })
+            .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(function (json) { state.quakes = RC.decodeQuakes(json); state.quakeBusy = null; setStatus(''); return state.quakes; })
+            .catch(function (err) { state.quakeBusy = null; setStatus(t('rtStatusErr'), true); console.warn('Badatelské nástroje: zemětřesení se nepodařilo načíst:', err); throw err; });
+        return state.quakeBusy;
+    }
+
+    function runQuakes() {
+        busy('rt-quake-run', true);
+        return ensureQuakes().then(function (Q) {
+            const items = currentItems(), lat = [], lon = [], day = [];
+            let minDay = Infinity, maxDay = -Infinity;
+            for (let i = 0; i < items.length; i++) {
+                const d = dayOf(items[i]);
+                if (d === null || d < Q.minDay - QUAKE_LAG) continue;
+                lat.push(items[i].lat); lon.push(items[i].lon); day.push(d);
+                if (d < minDay) minDay = d;
+                if (d > maxDay) maxDay = d;
+            }
+            if (!lat.length) throw new Error('nodata');
+            // otřesy jen tam, kde hlášení pokrývají celé rozmezí dnů kolem nich
+            const sel = RC.selectQuakes(Q, { minMag: state.quakeMag, minDay: Math.max(minDay, Q.minDay) + QUAKE_LAG, maxDay: maxDay - QUAKE_LAG });
+            if (!sel.length) throw new Error('nodata');
+            const E = RC.epochCounts(Q, sel, RC.bucketPoints(lat, lon, day), state.quakeKm, QUAKE_LAG), prof = RC.epochProfile(E);
+            let total = 0, withAny = 0;
+            for (let k = 0; k < prof.length; k++) total += prof[k];
+            for (let q = 0; q < E.n; q++) { for (let k = 0; k < E.width; k++) if (E.counts[q * E.width + k]) { withAny++; break; } }
+            if (!total) throw new Error('nodata');
+            const names = t('quakeWindows'), rows = QUAKE_WINDOWS.map(function (w, i) { return { name: names[i], w: w, r: RC.epochSummary(E, w[0], w[1], QUAKE_BASE) }; });
+            const word = function (r) {
+                if (!(r.inBase >= 20) || r.nActive < 30 || r.lo !== r.lo) return t('lvWeak');
+                return t(r.lo > 1 ? 'lvMore' : (r.hi < 1 ? 'lvLess' : 'lvNone'));
+            };
+            const world = state.quakeMag >= Q.minMag.world;
+
+            let html = '<p class="rt-note">' + t('quakeIntro')(fmt(state.quakeMag, 1), state.quakeKm) + (world ? '' : ' ' + t('quakeBoxOnly')) + '</p>' +
+                (state.quakeFilter !== 'all' ? '<p class="rt-note"><strong>' + esc(t('quakeFilterOn')) + '</strong></p>' : '') +
+                '<div class="rt-cards">' + card(fmt(sel.length, 0), t('quakeCardN')) + card(fmt(withAny, 0), t('quakeCardAny')) + card(fmt(total, 0), t('quakeCardReports')) + '</div>' +
+                '<h4>' + esc(t('quakeHChart')) + '</h4><div class="rt-chart-box"><canvas id="rt-chart-quake"></canvas></div>' +
+                '<table class="rt-table rt-table-first"><tr><th>' + esc(t('quakeThWin')) + '</th><th>' + esc(t('quakeThObs')) + '</th><th>' + esc(t('quakeThExp')) + '</th><th>' +
+                esc(t('mtnThRatio')) + '</th><th>' + esc(t('quakeThVerdict')) + '</th></tr>';
+            rows.forEach(function (x) {
+                html += '<tr><td>' + esc(x.name) + '</td><td>' + fmt(x.r.inWin, 0) + '</td><td>' + fmt(x.r.expected, 1) + '</td><td>' +
+                    (x.r.ratio === x.r.ratio ? fmt(x.r.ratio, 2) + '× <small>(' + fmt(x.r.lo, 2) + '–' + fmt(x.r.hi, 2) + ')</small>' : '–') + '</td><td>' + esc(word(x.r)) + '</td></tr>';
+            });
+            html += '</table><p class="rt-note">' + countTestNote(rows.length) + '</p>' +
+                '<div class="rt-method"><p>' + t('quakeCaveat') + '</p><p>' + t('quakeMethod')(QUAKE_BASE, QUAKE_LAG) + '</p><p>' + t('srcQuake')(Q.meta.generated) + '</p></div>';
+
+            const csv = ['day_offset_from_quake;reports;group'];
+            for (let o = -QUAKE_LAG; o <= QUAKE_LAG; o++) csv.push(o + ';' + prof[o + QUAKE_LAG] + ';' + (Math.abs(o) <= 3 ? 'window' : (Math.abs(o) >= QUAKE_BASE ? 'baseline' : 'unused')));
+            csv.push('');
+            csv.push('window;reports;expected;ratio;ci95_low;ci95_high;quakes;min_magnitude;radius_km');
+            rows.forEach(function (x) { csv.push([x.w[0] + '..' + x.w[1], x.r.inWin, x.r.expected.toFixed(2), x.r.ratio.toFixed(4), x.r.lo.toFixed(4), x.r.hi.toFixed(4), sel.length, state.quakeMag, state.quakeKm].join(';')); });
+            openModal(t('quakeTitle'), html, { name: 'uap_quakes_M' + state.quakeMag + '_' + state.quakeKm + 'km.csv', lines: csv });
+
+            const labels = [], groups = [[], [], []];
+            for (let o = -QUAKE_LAG; o <= QUAKE_LAG; o++) {
+                const g = Math.abs(o) <= 3 ? 0 : (Math.abs(o) >= QUAKE_BASE ? 1 : 2);
+                labels.push(o > 0 ? '+' + o : String(o));
+                for (let k = 0; k < 3; k++) groups[k].push(k === g ? prof[o + QUAKE_LAG] : null);
+            }
+            const gNames = t('quakeGroups'), gColors = [COLORS[1], COLORS[0], NEUTRAL];
+            const options = barOptions(t('quakeXAxis'), t('quakeYAxis'), true);
+            state.charts.push(new Chart($('rt-chart-quake').getContext('2d'), {
+                type: 'bar',
+                data: { labels: labels, datasets: groups.map(function (g, k) { return { label: gNames[k], data: g, backgroundColor: gColors[k], borderRadius: 2, grouped: false, barPercentage: 0.9, categoryPercentage: 1 }; }) },
+                options: options
+            }));
+        }).catch(noData).then(function () { busy('rt-quake-run', false); });
+    }
+
     // Započítá n testů a vrátí upozornění na opakované testování
     function countTestNote(n) { let k = 0; for (let i = 0; i < n; i++) k = countTest(); return t('tMulti')(k); }
 
@@ -1233,6 +1556,7 @@
             '.rt-v-more{border-color:#e53935;background:#ffebee;}.rt-v-less{border-color:#1e88e5;background:#e3f2fd;}.rt-v-weak{border-color:#fb8c00;background:#fff3e0;}' +
             '.rt-note{font-size:.88em;color:#444;}.rt-chart-box{position:relative;height:300px;}.rt-chart-polar{height:420px;}' +
             '.rt-table{border-collapse:collapse;margin:14px 0;font-size:.9em;}.rt-table th,.rt-table td{border:1px solid #ccc;padding:3px 12px;text-align:right;}.rt-table th{background:#eee;}' +
+            '.rt-table-wrap{overflow-x:auto;max-width:100%;}@media (max-width:600px){.rt-table{font-size:.8em;}.rt-table th,.rt-table td{padding:3px 6px;}}' +
             '.rt-method{font-size:.88em;background:#fffde7;border:1px solid #f0e68c;border-radius:6px;padding:8px 12px;margin-top:16px;}.rt-method p{margin:6px 0;}' +
             '@media (max-width:768px){#panel-research{left:50%;width:92%;max-width:400px;top:calc(var(--header-height,60px) + 10px);}#rt-modal{padding-top:20px;}.rt-chart-box{height:240px;}.rt-chart-polar{height:320px;}#rt-modal-head{flex-wrap:wrap;}}';
         document.head.appendChild(css);
@@ -1264,6 +1588,16 @@
             '<button id="rt-mtn-run" class="primary-button" data-translate-key="rtMtnRun"></button>' +
             '<label for="rt-light" data-translate-key="rtLightLabel"></label><select id="rt-light">' + opt('all', 'rtLightAll') + opt('0', 'rtLight0') + opt('1', 'rtLight1') + opt('2', 'rtLight2') + opt('3', 'rtLight3') + '</select>' +
             '<button id="rt-light-run" class="primary-button" data-translate-key="rtLightRun"></button>' +
+            '<h4 data-translate-key="rtSecNear"></h4>' +
+            '<label for="rt-near-layer" data-translate-key="nearLayerLabel"></label><select id="rt-near-layer">' + NEAR_LAYERS.map(function (id) { return opt(id, 'nearName_' + id); }).join('') + '</select>' +
+            '<label class="rt-check"><input type="checkbox" id="rt-near-show"><span data-translate-key="nearShow"></span></label>' +
+            '<label for="rt-near-filter" data-translate-key="nearFilterLabel"></label><select id="rt-near-filter">' + opt('all', 'rtLightAll') + NEAR_ORDER.map(function (k) { return opt(String(k), 'nearBand_' + k); }).join('') + '</select>' +
+            '<button id="rt-near-run" class="primary-button" data-translate-key="nearRun"></button>' +
+            '<h4 data-translate-key="rtSecQuake"></h4>' +
+            '<label for="rt-quake-mag" data-translate-key="quakeMagLabel"></label><select id="rt-quake-mag">' + opt('4.5', 'quakeMag45') + opt('5.5', 'quakeMag55') + opt('6', 'quakeMag60') + opt('7', 'quakeMag70') + '</select>' +
+            '<label for="rt-quake-km" data-translate-key="quakeKmLabel"></label><select id="rt-quake-km"><option value="50">50 km</option><option value="100" selected>100 km</option><option value="200">200 km</option><option value="300">300 km</option></select>' +
+            '<label for="rt-quake-filter" data-translate-key="quakeFilterLabel"></label><select id="rt-quake-filter">' + opt('all', 'rtLightAll') + opt('after', 'quakeFAfter') + opt('before', 'quakeFBefore') + '</select>' +
+            '<button id="rt-quake-run" class="primary-button" data-translate-key="quakeRun"></button>' +
             '<h4 data-translate-key="rtSecEvents"></h4>' +
             '<label class="rt-check"><input type="checkbox" id="rt-events-show" checked><span data-translate-key="rtEventsShow"></span></label>' +
             '<details><summary data-translate-key="rtEventsList"></summary><ul id="rt-events-list"></ul></details>' +
@@ -1307,6 +1641,35 @@
                 .catch(function () { self.value = 'all'; state.lightFilter = 'all'; });
         });
         $('rt-light-run').addEventListener('click', runLight);
+        $('rt-near-layer').addEventListener('change', function () {
+            state.nearId = this.value;
+            const reset = state.nearFilter !== 'all';
+            state.nearFilter = 'all'; $('rt-near-filter').value = 'all';
+            if (state.nearShow) ensureNear(state.nearId).then(drawNear).catch(function () { }); else drawNear();
+            if (reset) redrawMap();
+        });
+        $('rt-near-show').addEventListener('change', function () {
+            const self = this;
+            state.nearShow = this.checked;
+            if (!state.nearShow) { drawNear(); return; }
+            ensureNear(state.nearId).then(drawNear).catch(function () { self.checked = false; state.nearShow = false; });
+        });
+        $('rt-near-filter').addEventListener('change', function () {
+            const want = this.value, self = this;
+            if (want === 'all') { state.nearFilter = 'all'; redrawMap(); return; }
+            ensureNear(state.nearId).then(function () { state.nearFilter = want; redrawMap(); })
+                .catch(function () { self.value = 'all'; state.nearFilter = 'all'; });
+        });
+        $('rt-near-run').addEventListener('click', runNear);
+        $('rt-quake-mag').addEventListener('change', function () { state.quakeMag = +this.value; if (state.quakeFilter !== 'all') redrawMap(); });
+        $('rt-quake-km').addEventListener('change', function () { state.quakeKm = +this.value; if (state.quakeFilter !== 'all') redrawMap(); });
+        $('rt-quake-filter').addEventListener('change', function () {
+            const want = this.value, self = this;
+            if (want === 'all') { state.quakeFilter = 'all'; redrawMap(); return; }
+            ensureQuakes().then(function () { state.quakeFilter = want; redrawMap(); })
+                .catch(function () { self.value = 'all'; state.quakeFilter = 'all'; });
+        });
+        $('rt-quake-run').addEventListener('click', runQuakes);
         $('rt-rates-run').addEventListener('click', runRates);
         $('rt-mtn-run').addEventListener('click', runMountains);
         $('rt-sun-run').addEventListener('click', runSun);
@@ -1355,7 +1718,7 @@
     if (root.UAPLayers) root.UAPLayers.register(layer);
     root.RT = {
         state: state, layer: layer, ensureSun: ensureSun, ensureLaunches: ensureLaunches, ensureFlags: ensureFlags,
-        runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
+        runSun: runSun, runStarlink: runStarlink, ensurePop: ensurePop, ensureMountains: ensureMountains, ensureLight: ensureLight, runRates: runRates, runMountains: runMountains, runLight: runLight, ensureNear: ensureNear, runNear: runNear, ensureQuakes: ensureQuakes, runQuakes: runQuakes, drawGrid: drawGrid, countTest: countTest, describeTest: describeTest, testHtml: testHtml,
         eventsForTimeline: eventsForTimeline, fmt: fmt
     };
 

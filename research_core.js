@@ -503,15 +503,18 @@
         };
     }
 
-    /* Noční svícení (data/light.json, viz population_update.py): třídy 0-3 v mřížce 5'
-     * (délkově kódované) a podíl obyvatel buněk populační mřížky ve třídách 1-3. */
-    function rleDecode(bytes, total) {
-        const out = new Uint8Array(total);
+    /* Mřížka tříd 5' (noční svícení v data/light.json, pásma vzdálenosti v data/layers/*.json;
+     * viz population_update.py a layers_update.py): třídy jsou délkově kódované a ke každé
+     * třídě kromě nulté patří podíl obyvatel buněk populační mřížky, kteří v ní žijí.
+     * Bajt = třída << (8 - bits) | L; L pod maximem znamená běh délky L + 1, maximum znamená,
+     * že délku - 1 udávají další dva bajty. */
+    function rleDecode(bytes, total, bits) {
+        const out = new Uint8Array(total), shift = 8 - (bits || 2), maxL = (1 << shift) - 1;
         let pos = 0, i = 0;
         while (i < bytes.length && pos < total) {
-            const b = bytes[i++], cls = b >> 6;
-            let len = (b & 63) + 1;
-            if ((b & 63) === 63) { len = (bytes[i] | (bytes[i + 1] << 8)) + 1; i += 2; }
+            const b = bytes[i++], cls = b >> shift;
+            let len = (b & maxL) + 1;
+            if ((b & maxL) === maxL) { len = (bytes[i] | (bytes[i + 1] << 8)) + 1; i += 2; }
             if (cls) out.fill(cls, pos, Math.min(total, pos + len));
             pos += len;
         }
@@ -519,15 +522,20 @@
     }
     function decodeLight(json, P) {
         const n = json.cells, shares = [new Float32Array(n)];
-        for (let k = 0; k < 3; k++) {
+        for (let k = 0; k < json.shares.length; k++) {
             const u = b64ToBytes(json.shares[k]), f = new Float32Array(n);
             for (let i = 0; i < n; i++) f[i] = u[i] / 255;
             shares.push(f);
         }
-        for (let i = 0; i < n; i++) shares[0][i] = Math.max(0, 1 - shares[1][i] - shares[2][i] - shares[3][i]);
+        for (let i = 0; i < n; i++) {
+            let rest = 1;
+            for (let k = 1; k < shares.length; k++) rest -= shares[k][i];
+            shares[0][i] = Math.max(0, rest);
+        }
         return {
             nx: json.nx, row0: json.row0, rows: json.rows, res: json.res, year: json.year, breaks: json.breaks,
-            cls: rleDecode(b64ToBytes(json.rle), json.nx * json.rows), shares: shares,
+            id: json.id, bands: json.bands, scope: json.scope || null, features: json.features || null,
+            cls: rleDecode(b64ToBytes(json.rle), json.nx * json.rows, json.clsBits || 2), shares: shares,
             aligned: !P || P.n === n, meta: { source: json.source, licence: json.licence }
         };
     }
@@ -537,7 +545,7 @@
         const r = Math.floor((90 - lat) / Lg.res + 1e-9) - Lg.row0;
         let c = Math.floor((lon + 180) / Lg.res + 1e-9);
         if (c >= Lg.nx) c = Lg.nx - 1;
-        if (r < 0 || r >= Lg.rows) return 0;        // mimo rastr (polární oblasti) je tma
+        if (r < 0 || r >= Lg.rows) return 0;        // mimo rastr: třída 0 (tma, resp. dál než nejvzdálenější pásmo)
         return Lg.cls[r * Lg.nx + c];
     }
 
@@ -743,6 +751,155 @@
         return frac;
     }
 
+    /* ---------- 8. zemětřesení: hlášení kolem dne otřesu ---------- */
+
+    // data/quakes.json (viz quake_update.py) -> pole dnů (od 1. 1. 1900), poloh a magnitud
+    function decodeQuakes(json) {
+        const n = json.n, d = b64ToBytes(json.day), la = b64ToBytes(json.lat), lo = b64ToBytes(json.lon), mg = b64ToBytes(json.mag);
+        const p = String(json.day0).split('-'), day0 = dayIndex(+p[0], +p[1], +p[2]);
+        const i16 = function (u, i) { const v = u[2 * i] | (u[2 * i + 1] << 8); return v > 32767 ? v - 65536 : v; };
+        const Q = { n: n, day: new Int32Array(n), lat: new Float32Array(n), lon: new Float32Array(n), mag: new Float32Array(n),
+            minDay: day0, box: json.box || null, minMag: json.minMag || null, meta: { source: json.source, licence: json.licence, generated: json.generated } };
+        for (let i = 0; i < n; i++) {
+            Q.day[i] = day0 + (d[2 * i] | (d[2 * i + 1] << 8));
+            Q.lat[i] = i16(la, i) / 100; Q.lon[i] = i16(lo, i) / 100; Q.mag[i] = mg[i] / 10;
+        }
+        return Q;
+    }
+
+    /* Body roztříděné do čtverců 1° a v každém seřazené podle dne. Díky tomu se dá rychle
+     * projít jen to, co leží v okruhu a v rozmezí dnů. */
+    function bucketPoints(lat, lon, day) {
+        const map = new Map();
+        for (let i = 0; i < lat.length; i++) {
+            const d = day[i];
+            if (!(lat[i] >= -90 && lat[i] <= 90 && lon[i] >= -180 && lon[i] <= 180) || d === null || d === undefined || d !== d) continue;
+            const k = Math.min(179, Math.floor(lat[i] + 90)) * 360 + Math.min(359, Math.floor(lon[i] + 180));
+            let a = map.get(k);
+            if (!a) { a = []; map.set(k, a); }
+            a.push(i);
+        }
+        map.forEach(function (a) { a.sort(function (x, y) { return day[x] - day[y]; }); });
+        return { map: map, lat: lat, lon: lon, day: day };
+    }
+    // Zavolá fn(index, vzdálenost km) pro každý bod do radiusKm od místa a se dnem v rozmezí d0 až d1
+    function forNear(B, lat, lon, radiusKm, d0, d1, fn) {
+        const dLat = radiusKm / 111.19, dLon = dLat / Math.max(0.05, Math.cos(Math.min(89, Math.abs(lat) + dLat) * RAD));
+        const r0 = Math.max(0, Math.floor(lat - dLat + 90)), r1 = Math.min(179, Math.floor(lat + dLat + 90));
+        let c0 = Math.floor(lon - dLon + 180), c1 = Math.floor(lon + dLon + 180);
+        if (c1 - c0 >= 359) { c0 = 0; c1 = 359; }
+        for (let r = r0; r <= r1; r++) {
+            for (let c = c0; c <= c1; c++) {
+                const a = B.map.get(r * 360 + ((c % 360) + 360) % 360);
+                if (!a) continue;
+                let lo = 0, hi = a.length;
+                while (lo < hi) { const m = (lo + hi) >> 1; if (B.day[a[m]] < d0) lo = m + 1; else hi = m; }
+                for (let j = lo; j < a.length && B.day[a[j]] <= d1; j++) {
+                    const km = haversineKm(lat, lon, B.lat[a[j]], B.lon[a[j]]);
+                    if (km <= radiusKm) fn(a[j], km);
+                }
+            }
+        }
+    }
+
+    /* Výběr hlavních otřesů od magnituda minMag. Otřes se vynechá, pokud do dcKm kilometrů
+     * a dcDays dnů (před ním i po něm) leží silnější nebo stejně silný otřes, který už vybrán
+     * je. Dotřesy a předtřesy by jinak počítaly stejná hlášení několikrát.
+     * opts: { minMag, dcKm = 100, dcDays = 30, minDay, maxDay }. Vrací indexy do Q, podle času. */
+    function selectQuakes(Q, opts) {
+        opts = opts || {};
+        const minMag = opts.minMag || 0, dcKm = opts.dcKm === undefined ? 100 : opts.dcKm, dcDays = opts.dcDays === undefined ? 30 : opts.dcDays;
+        const minDay = opts.minDay === undefined ? -Infinity : opts.minDay, maxDay = opts.maxDay === undefined ? Infinity : opts.maxDay;
+        const cand = [];
+        for (let i = 0; i < Q.n; i++) if (Q.mag[i] >= minMag - 1e-6) cand.push(i);
+        cand.sort(function (a, b) { return (Q.mag[b] - Q.mag[a]) || (Q.day[a] - Q.day[b]) || (a - b); });
+        const kept = [], grid = new Map(), size = 2;
+        const key = function (r, c) { return r * 1000 + ((c % 180) + 180) % 180; };
+        for (let n = 0; n < cand.length; n++) {
+            const i = cand[n], r = Math.floor((Q.lat[i] + 90) / size), c = Math.floor((Q.lon[i] + 180) / size);
+            const span = Math.ceil(dcKm / 111.19 / size / Math.max(0.05, Math.cos(Math.min(89, Math.abs(Q.lat[i]) + 1) * RAD)));
+            let drop = false;
+            for (let rr = r - 1; rr <= r + 1 && !drop; rr++) {
+                for (let cc = c - span; cc <= c + span && !drop; cc++) {
+                    const list = grid.get(key(rr, cc));
+                    if (!list) continue;
+                    for (let m = 0; m < list.length; m++) {
+                        const j = list[m];
+                        if (Math.abs(Q.day[j] - Q.day[i]) <= dcDays && haversineKm(Q.lat[i], Q.lon[i], Q.lat[j], Q.lon[j]) <= dcKm) { drop = true; break; }
+                    }
+                }
+            }
+            if (drop) continue;
+            const k = key(r, c);
+            let list = grid.get(k);
+            if (!list) { list = []; grid.set(k, list); }
+            list.push(i);
+            if (Q.day[i] >= minDay && Q.day[i] <= maxDay) kept.push(i);
+        }
+        kept.sort(function (a, b) { return (Q.day[a] - Q.day[b]) || (a - b); });
+        return Int32Array.from(kept);
+    }
+
+    /* Pro každý vybraný otřes spočítá hlášení do radiusKm po dnech -L až +L kolem dne otřesu.
+     * B = bucketPoints(hlášení). Vrací { counts (otřes × den), width, L, n }. */
+    function epochCounts(Q, sel, B, radiusKm, L) {
+        const width = 2 * L + 1, counts = new Int32Array(sel.length * width);
+        for (let s = 0; s < sel.length; s++) {
+            const q = sel[s], qd = Q.day[q], base = s * width + L - qd;
+            forNear(B, Q.lat[q], Q.lon[q], radiusKm, qd - L, qd + L, function (i) { counts[base + B.day[i]]++; });
+        }
+        return { counts: counts, width: width, L: L, n: sel.length };
+    }
+    // Součet přes otřesy pro každý den -L až +L
+    function epochProfile(E) {
+        const out = new Float64Array(E.width);
+        for (let s = 0; s < E.n; s++) for (let k = 0; k < E.width; k++) out[k] += E.counts[s * E.width + k];
+        return out;
+    }
+    /* Srovná průměrný denní počet hlášení v okně dnů a až b (vůči dni otřesu) se srovnávacími
+     * dny, které jsou od otřesu aspoň baseMin dnů. Obojí je u téhož otřesu a na témže místě,
+     * takže dlouhodobý růst počtu hlášení ani hustota osídlení výsledek neovlivní.
+     * Nejistota: otřesy se vybírají náhodně s vracením (opts.nBoot, opts.seed). */
+    function epochSummary(E, a, b, baseMin, opts) {
+        opts = opts || {};
+        const L = E.L, nBoot = opts.nBoot || 1000, nWin = b - a + 1, nBase = 2 * (L - baseMin + 1);
+        const w = [], bs = [];
+        let W = 0, Bsum = 0;
+        for (let s = 0; s < E.n; s++) {
+            let wq = 0, bq = 0;
+            for (let o = -L; o <= L; o++) {
+                const c = E.counts[s * E.width + o + L];
+                if (!c) continue;
+                if (o >= a && o <= b) wq += c; else if (Math.abs(o) >= baseMin) bq += c;
+            }
+            if (wq || bq) { w.push(wq); bs.push(bq); W += wq; Bsum += bq; }
+        }
+        const scale = nBase / nWin, ratio = Bsum > 0 ? W * scale / Bsum : NaN;
+        const rnd = mulberry32(opts.seed || 20261219), res = [];
+        for (let k = 0; k < nBoot && Bsum > 0; k++) {
+            let x = 0, y = 0;
+            for (let m = 0; m < E.n; m++) {
+                const j = Math.floor(rnd() * E.n);
+                if (j < w.length) { x += w[j]; y += bs[j]; }
+            }
+            if (y > 0) res.push(x * scale / y);
+        }
+        res.sort(function (p, q) { return p - q; });
+        const qf = function (f) { return res.length ? res[Math.min(res.length - 1, Math.max(0, Math.round(f * (res.length - 1))))] : NaN; };
+        return { inWin: W, inBase: Bsum, nWinDays: nWin, nBaseDays: nBase, expected: Bsum / scale, ratio: ratio, lo: qf(0.025), hi: qf(0.975), nQuakes: E.n, nActive: w.length };
+    }
+    /* Nejbližší otřes k hlášení: do radiusKm a se dnem otřesu od (den - daysBefore) do
+     * (den + daysAfter). QB = bucketPoints(otřesy). Vrací { index, km, lag } nebo null;
+     * lag = den hlášení minus den otřesu. Přednost má otřes bližší v čase, pak v prostoru. */
+    function quakeNear(QB, day, lat, lon, radiusKm, daysBefore, daysAfter) {
+        let best = null;
+        forNear(QB, lat, lon, radiusKm, day - daysBefore, day + daysAfter, function (i, km) {
+            const lag = day - QB.day[i];
+            if (!best || Math.abs(lag) < Math.abs(best.lag) || (Math.abs(lag) === Math.abs(best.lag) && km < best.km)) best = { index: i, km: km, lag: lag };
+        });
+        return best;
+    }
+
     return {
         MS_DAY: MS_DAY, EPOCH_1900: EPOCH_1900, STARLINK_FIRST_DAY: STARLINK_FIRST_DAY, LAUNCH_WINDOW: LAUNCH_WINDOW,
         EXPL_GROUPS: EXPL_GROUPS,
@@ -755,6 +912,8 @@
         decodePopulation: decodePopulation, decodeLight: decodeLight, lightClass: lightClass, rleDecode: rleDecode, cellOf: cellOf, cellBounds: cellBounds, epochWeights: epochWeights, rangeWeights: rangeWeights,
         popWeighted: popWeighted, countryPopWeighted: countryPopWeighted, regionPopWeighted: regionPopWeighted,
         yearHistWeights: yearHistWeights, poissonInterval: poissonInterval, spatialCompare: spatialCompare, spatialVerdict: spatialVerdict,
-        buildPolygonIndex: buildPolygonIndex, pointInIndex: pointInIndex, pointsInIndex: pointsInIndex, cellFractions: cellFractions
+        buildPolygonIndex: buildPolygonIndex, pointInIndex: pointInIndex, pointsInIndex: pointsInIndex, cellFractions: cellFractions,
+        decodeQuakes: decodeQuakes, bucketPoints: bucketPoints, forNear: forNear, selectQuakes: selectQuakes,
+        epochCounts: epochCounts, epochProfile: epochProfile, epochSummary: epochSummary, quakeNear: quakeNear
     };
 });

@@ -242,9 +242,11 @@ def b64(arr):
     return base64.b64encode(arr.tobytes()).decode('ascii')
 
 
-def rle_encode(values):
-    """Délkové kódování tříd 0-3. Bajt = třída << 6 | L; L < 63 znamená běh délky L + 1,
-    L = 63 znamená, že délku - 1 udávají další dva bajty (nižší první)."""
+def rle_encode(values, bits=2):
+    """Délkové kódování tříd (bits bitů na třídu). Bajt = třída << (8 - bits) | L; L pod maximem
+    znamená běh délky L + 1, maximum znamená, že délku - 1 udávají další dva bajty (nižší první)."""
+    shift = 8 - bits
+    max_l = (1 << shift) - 1
     v = np.asarray(values, dtype=np.uint8).ravel()
     starts = np.concatenate(([0], np.flatnonzero(np.diff(v)) + 1))
     lengths = np.diff(np.concatenate((starts, [v.size])))
@@ -252,10 +254,10 @@ def rle_encode(values):
     for cls, length in zip(v[starts].tolist(), lengths.tolist()):
         while length > 0:
             n = min(length, 65536)
-            if n <= 63:
-                out.append((cls << 6) | (n - 1))
+            if n <= max_l:
+                out.append((cls << shift) | (n - 1))
             else:
-                out.append((cls << 6) | 63)
+                out.append((cls << shift) | max_l)
                 out += struct.pack('<H', n - 1)
             length -= n
     return bytes(out)
