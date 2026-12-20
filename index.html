@@ -1199,7 +1199,43 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
             font-size: 0.9em;
             color: #f0f0f0;
             line-height: 1.5;
+            /* Omezení výšky: obsah se posouvá uvnitř karty, hlavička zůstává vždy vidět */
+            max-height: calc(100vh - 100px - 190px - 45px);
+            max-height: calc(100dvh - 100px - 190px - 45px);
+            overflow-y: auto;
+            overscroll-behavior: contain;
         }
+
+        /* Hlavička karty = úchyt pro přesouvání + tlačítko zavřít */
+        #info-dropdown-bottom-left summary {
+            position: relative;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #info-dropdown-bottom-left details[open] summary { cursor: grab; padding-right: 44px; }
+        #info-dropdown-bottom-left.info-dragging details[open] summary { cursor: grabbing; }
+        #info-close-btn {
+            display: none;
+            position: absolute;
+            top: 50%;
+            right: 8px;
+            transform: translateY(-50%);
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            border: none;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.25);
+            color: #fff;
+            font-size: 16px;
+            line-height: 28px;
+            text-align: center;
+            cursor: pointer;
+        }
+        #info-close-btn:hover { background: rgba(0,0,0,0.55); }
+        #info-dropdown-bottom-left details[open] #info-close-btn { display: block; }
+
 
         #info-dropdown-bottom-left a {
             color: #00bcd4 !important; /* Jasná azurová barva (force) */
@@ -1486,7 +1522,7 @@ button, .nav-btn, .sidebar-panel, .custom-button, label {
 
     <div id="info-dropdown-bottom-left">
         <details>
-            <summary data-translate-key="infoTitle">Informace</summary>
+            <summary><span data-translate-key="infoTitle">Informace</span><button type="button" id="info-close-btn" aria-label="Zavřít" title="Zavřít">✕</button></summary>
             <div class="info-dropdown-content">
                 <p data-translate-key="infoP1">Autorem návrhu mapy a grafického loga je Jaroslav Svoboda z České republiky, tato mapa vizualizuje historická data pozorování <strong>neznámých atmosférických fenoménů (UAP) / neidentifikovaných létajících objektů (UFO)</strong> za 20. století a za první čtvrtinu 21. století. K zobrazení jsou také další dostupné historické údaje zapsané od 15. století až po současnost, najdete je v panelu <strong>Badatelna</strong>. Formáty datumů všech záznamů jsou MĚSÍC DEN ROK.</p>
 
@@ -8882,6 +8918,73 @@ function renderGlobalTrendChart() {
         }
     });
 }
+</script>
+<script>
+        // === PLOVOUCÍ KARTA INFORMACE: přesouvání a zavírání ===
+        (function initInfoCard() {
+            const box = document.getElementById('info-dropdown-bottom-left');
+            if (!box) return;
+            const details = box.querySelector('details');
+            const summary = box.querySelector('summary');
+            const closeBtn = document.getElementById('info-close-btn');
+            const MIN_TOP = 170; // pod horní navigací
+
+            function clamp() {
+                if (!box.style.top) return;
+                const w = box.offsetWidth, h = box.offsetHeight;
+                const left = Math.min(Math.max(0, box.offsetLeft), Math.max(0, window.innerWidth - w));
+                const top = Math.min(Math.max(MIN_TOP, box.offsetTop), Math.max(MIN_TOP, window.innerHeight - h));
+                box.style.left = left + 'px';
+                box.style.top = top + 'px';
+            }
+
+            if (closeBtn) {
+                // Zavření musí fungovat i při zahájení tahu, proto zastavit pointerdown
+                closeBtn.addEventListener('pointerdown', e => e.stopPropagation());
+                closeBtn.addEventListener('click', e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    details.removeAttribute('open');
+                });
+            }
+
+            let drag = null, moved = false;
+            summary.addEventListener('pointerdown', e => {
+                if (e.button !== undefined && e.button !== 0) return;
+                const r = box.getBoundingClientRect();
+                drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top };
+                moved = false;
+                summary.setPointerCapture(e.pointerId);
+            });
+            summary.addEventListener('pointermove', e => {
+                if (!drag) return;
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!moved && Math.hypot(dx, dy) < 5) return;
+                if (!details.open) return; // zavřené tlačítko se netáhne
+                moved = true;
+                box.classList.add('info-dragging');
+                box.style.bottom = 'auto';
+                box.style.left = (drag.left + dx) + 'px';
+                box.style.top = (drag.top + dy) + 'px';
+                clamp();
+            });
+            const endDrag = e => {
+                if (!drag) return;
+                drag = null;
+                box.classList.remove('info-dragging');
+                try { summary.releasePointerCapture(e.pointerId); } catch (_) {}
+            };
+            summary.addEventListener('pointerup', endDrag);
+            summary.addEventListener('pointercancel', endDrag);
+            // Po tahu nepřepínat otevřeno/zavřeno
+            summary.addEventListener('click', e => {
+                if (moved) { e.preventDefault(); moved = false; }
+            });
+            // Po otevření zajistit, že karta nepřesahuje obrazovku
+            details.addEventListener('toggle', () => { if (details.open) clamp(); });
+            window.addEventListener('resize', clamp);
+        })();
+
 </script>
 <div id="report-modal">
         <div id="report-paper">
